@@ -44,3 +44,5 @@ Thumbs.db
 !figures/*.svg
 !site/data/*.json
 !site/**/*.html
+site/media/_frames/
+site/media/_chrome/

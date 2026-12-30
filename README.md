@@ -2,6 +2,12 @@
 
 Public compare (deployed vs proposal, multi-game Next/Prev):
 
+**https://raymramin.github.io/ufa-live-win-probability/site/season.html**
+
+Most average player, latest season. The page includes a downloadable video.
+
+Win-model compare:
+
 **https://raymramin.github.io/ufa-live-win-probability/site/compare.html**
 
 1-page summary: [`docs/CHANGES_VS_DEPLOYED.md`](docs/CHANGES_VS_DEPLOYED.md)

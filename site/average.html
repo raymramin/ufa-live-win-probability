@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Most average UFA player</title>
+  <style>
+    :root {
+      --ink:#142033; --muted:#5b6b7c; --line:#d7dee7; --accent:#1f4b99;
+      --bg:#f4f7fb; --card:#fff; --teal:#0f766e; --hot:#c45c26;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 64px; }
+    h1 { font-family: Georgia, serif; font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.15; margin: 0 0 8px; }
+    h2 { font-family: Georgia, serif; font-size: 1.35rem; margin: 0 0 6px; }
+    a { color: var(--accent); }
+    .lede { max-width: 68ch; color: var(--muted); font-size: 1.05rem; margin: 0 0 18px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: 0 10px 28px rgba(20, 32, 51, .04); }
+    .controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: .78rem; font-weight: 700; color: var(--muted); }
+    select, input[type="number"], input[type="search"] {
+      font: inherit; font-weight: 600; color: var(--ink); background: #fff;
+      border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    }
+    .cards { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+    .cards article { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+    .cards .who { border-top: 4px solid var(--teal); }
+    .cards span, .dist-card span { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; }
+    .cards strong { display: block; font-size: 1.2rem; margin-top: 2px; }
+    .cards em { font-style: normal; color: var(--muted); font-size: .85rem; }
+    .status { color: var(--muted); font-size: .92rem; margin: 8px 0; }
+    .viz { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; align-items: start; }
+    .stage { position: relative; height: min(62vh, 520px); min-height: 360px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+    .stage canvas { width: 100%; height: 100%; display: block; }
+    .tip { position: absolute; z-index: 2; pointer-events: none; background: var(--ink); color: #fff; border-radius: 10px; padding: 8px 10px; max-width: 260px; }
+    .tip[hidden] { display: none; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: .82rem; margin-top: 8px; }
+    .swatch { width: 72px; height: 10px; border-radius: 99px; background: linear-gradient(90deg, #c5d4ea, #6d28d9); display: inline-block; vertical-align: middle; }
+    .dists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .dist-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+    .dist-card canvas { width: 100%; height: 150px; display: block; }
+    .mean-key { color: var(--hot); }
+    .median-key { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover, tbody tr:focus { background: #f3f6fb; }
+    tr.closest { background: #e6f5f2; }
+    tr.selected { box-shadow: inset 3px 0 0 var(--accent); }
+    .search { position: relative; }
+    .suggestions { position: absolute; z-index: 4; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 20px rgba(20,32,51,.12); }
+    .suggestions[hidden] { display: none; }
+    .suggestions button { width: 100%; text-align: left; font: inherit; font-weight: 600; background: transparent; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+    .suggestions button:hover, .suggestions button:focus { background: #e8eef8; }
+    .detail { margin-top: 12px; }
+    .method { margin-top: 16px; color: var(--muted); }
+    .method summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+    .axis-controls { display: flex; gap: 8px; margin: 8px 0 10px; }
+    .axis-controls button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 8px 14px; background: var(--accent); color: #fff; cursor: pointer; }
+    .axis-controls button.secondary { background: #e8eef8; color: var(--ink); }
+    .axis-stage { height: min(64vh, 560px); }
+    @media (max-width: 980px) {
+      .controls, .cards, .viz, .dists { grid-template-columns: 1fr 1fr; }
+      .cards { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 700px) {
+      .controls, .cards, .viz, .dists { grid-template-columns: 1fr; }
+      .stage { height: 78vw; min-height: 280px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Who is the most average UFA player?</h1>
+    <p class="lede">Four counting stats — assists, goals, blocks, and hockey assists — compared with the eligible field. A smaller distance is closer to that field’s average profile. It is not a ranking of skill.</p>
+    <p class="meta"><a href="season.html">Latest season video</a> · <a href="players.html">Season scatter</a> · <a href="../index.html">Back</a></p>
+    <section class="card" id="axisStory" style="margin-bottom:16px">
+      <h2>Most recent season</h2>
+      <p class="status" id="axisNote">Assists, goals, and blocks are the three axes. Hockey assists set the point color. The closest player is chosen from all four stats.</p>
+      <div class="axis-controls">
+        <button type="button" id="axisPlay">Play</button>
+        <button type="button" class="secondary" id="axisPause">Pause</button>
+        <button type="button" class="secondary" id="axisReplay">Replay</button>
+      </div>
+      <div class="stage axis-stage">
+        <canvas id="axisCanvas" aria-label="Three-axis animation of the most recent season"></canvas>
+      </div>
+    </section>
+    <section class="card">
+      <div class="controls">
+        <label>Scope
+          <select id="scope">
+            <option value="career" selected>Career totals</option>
+            <option value="season">One season</option>
+            <option value="player_season">Every player-season</option>
+          </select>
+        </label>
+        <label>Season
+          <select id="year"></select>
+        </label>
+        <label>Rate
+          <select id="rate">
+            <option value="total" selected>Counting totals</option>
+            <option value="per_game">Per game</option>
+            <option value="per_point">Per 100 points played</option>
+            <option value="per_side">Per 100 O/D points</option>
+          </select>
+        </label>
+        <label>Center
+          <select id="center">
+            <option value="mean" selected>Arithmetic mean</option>
+            <option value="median">Median</option>
+          </select>
+        </label>
+        <label>Minimum games
+          <input id="minGames" type="number" min="0" step="1" value="1">
+        </label>
+        <label>Minimum points
+          <input id="minPoints" type="number" min="0" step="1" value="100">
+        </label>
+        <label>Team
+          <select id="team"><option value="">All teams</option></select>
+        </label>
+        <label class="search">Find a player
+          <input id="search" type="search" placeholder="Name in this view" autocomplete="off">
+          <ul id="suggestions" class="suggestions" hidden></ul>
+        </label>
+      </div>
+      <p class="status" id="scopeNote"></p>
+      <p class="status" id="rateNote"></p>
+      <p class="status" id="population"></p>
+      <div class="cards" id="summary"></div>
+    </section>
+
+    <section class="viz" style="margin-top:16px">
+      <div class="card">
+        <h2>Four-stat profile</h2>
+        <p class="status">The dashed shape is the arithmetic mean on every axis. Farther out is above that mean. The drawing uses a −2 to +2 scale and is separate from the distance score.</p>
+        <div class="stage" id="radarStage">
+          <canvas id="radar"></canvas>
+          <div class="tip" id="radarTip" hidden></div>
+        </div>
+        <div id="radarReadout" class="status"></div>
+      </div>
+      <div class="card">
+        <h2>Goals and assists</h2>
+        <p class="status">Horizontal position is assists. Vertical position is goals. Point size is blocks. Color is hockey assists within this eligible group.</p>
+        <div class="stage">
+          <canvas id="scatter" tabindex="0" aria-label="Goals versus assists scatter"></canvas>
+        </div>
+        <div class="legend">
+          <span><i class="swatch"></i> Hockey assists, low to high</span>
+          <span class="mean-key">Orange lines: selected center</span>
+          <span style="color:var(--teal)">Teal ring: closest player</span>
+          <span style="color:var(--accent)">Blue ring: selected player</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="margin:22px 0 8px">Distributions</h2>
+      <p class="status">Solid orange is the arithmetic mean. Dashed blue is the median. The teal bar contains the selected player.</p>
+      <div class="dists" id="dists"></div>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <h2>Closest to the average profile</h2>
+      <p class="status" id="centerNote"></p>
+      <p class="status" id="alternate"></p>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player</th>
+              <th>Team</th>
+              <th>Context</th>
+              <th>Assists</th>
+              <th>Goals</th>
+              <th>Blocks</th>
+              <th>Hockey assists</th>
+              <th>Distance</th>
+            </tr>
+          </thead>
+          <tbody id="board"></tbody>
+        </table>
+      </div>
+      <div class="detail" id="detail"></div>
+    </section>
+    <details class="method">
+      <summary>How the distance is calculated</summary>
+      <p>Eligible players need a finite value for assists, goals, blocks, and hockey assists, plus the games or points minimum for the selected rate. The mean, median, and population standard deviation are calculated on that same group. A z-score is the gap from the chosen center divided by the standard deviation. Distance is the root mean square of those four z-scores: the square root of the average squared z-score. A constant stat is left out instead of dividing by zero. Ties break by player ID, then year. Career totals add seasons for one player ID, so a longer career produces larger counting totals. Per-game and per-point views divide those totals by the exposure shown in the rate note.</p>
+    </details>
+  </div>
+  <script src="average_profile.js"></script>
+  <script src="radar_chart.js"></script>
+  <script src="average_charts.js"></script>
+  <script src="axis_story.js"></script>
+  <script>
+    const scopeEl = document.getElementById("scope");
+    const yearEl = document.getElementById("year");
+    const rateEl = document.getElementById("rate");
+    const centerEl = document.getElementById("center");
+    const minGamesEl = document.getElementById("minGames");
+    const minPointsEl = document.getElementById("minPoints");
+    const teamEl = document.getElementById("team");
+    const searchEl = document.getElementById("search");
+    const suggestionsEl = document.getElementById("suggestions");
+    const radarCanvas = document.getElementById("radar");
+    const scatterCanvas = document.getElementById("scatter");
+    const radarTip = document.getElementById("radarTip");
+    const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const radarView = radarChart.mountRadar(radarCanvas, { onHover: showRadarTip });
+    const scatterView = averageCharts.mountScatter(scatterCanvas, { onSelect: selectKey, onHover: () => {} });
+    radarView.setOptions({ showAverage: true, vertical: false, reduced: reducedQuery.matches, duration: 700 });
+    scatterView.setReduced(reducedQuery.matches);
+    const histograms = {};
+    let pack = null;
+    let profile = null;
+    let selectedKey = "";
+
+    function finite(value) {
+      if (value == null || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function formatStat(value) {
+      if (!Number.isFinite(value)) return "—";
+      const abs = Math.abs(value);
+      if (abs >= 100) return value.toFixed(1).replace(/\.0$/, "");
+      if (abs >= 10) return value.toFixed(2).replace(/0$/, "").replace(/\.0$/, "");
+      return value.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+    }
+
+    function formatDistance(value) {
+      return Number.isFinite(value) ? value.toFixed(4) : "—";
+    }
+
+    function teamLabel(team) {
+      if (!team) return "Unknown team";
+      return team.charAt(0).toUpperCase() + team.slice(1);
+    }
+
+    function keyOf(row) {
+      return row.playerId + "|" + row.year;
+    }
+
+    function contextOf(row) {
+      if (profile.scope === "career") return row.seasons + " season" + (row.seasons === 1 ? "" : "s") + " · through " + row.year;
+      return String(row.year);
+    }
+
+    function applyQuery() {
+      const params = new URLSearchParams(location.search);
+      const scope = params.get("scope");
+      const rate = params.get("rate");
+      const center = params.get("center");
+      if (scope) scopeEl.value = scope;
+      if (rate) rateEl.value = rate;
+      if (center) centerEl.value = center;
+      if (params.get("minGames")) minGamesEl.value = params.get("minGames");
+      if (params.get("minPoints")) minPointsEl.value = params.get("minPoints");
+      if (params.get("year")) yearEl.dataset.wanted = params.get("year");
+      if (params.get("team")) teamEl.dataset.wanted = params.get("team");
+      if (params.get("player")) selectedKey = params.get("player");
+    }
+
+    function writeQuery() {
+      const params = new URLSearchParams();
+      params.set("scope", scopeEl.value);
+      params.set("rate", rateEl.value);
+      params.set("center", centerEl.value);
+      params.set("minGames", minGamesEl.value || "0");
+      if (scopeEl.value === "season" && yearEl.value) params.set("year", yearEl.value);
+      if (rateEl.value === "per_point" || rateEl.value === "per_side") params.set("minPoints", minPointsEl.value || "0");
+      if (teamEl.value) params.set("team", teamEl.value);
+      if (selectedKey) params.set("player", selectedKey);
+      history.replaceState(null, "", "?" + params.toString());
+    }
+
+    let axisView = null;
+    function mountLatestSeason() {
+      const latest = pack.years[0];
+      const seasonProfile = averageProfile.profilePlayers(pack.seasons, {
+        scope: "season",
+        rate: "per_game",
+        year: latest,
+        minGames: 1,
+        center: "mean",
+        availability: pack.availability,
+      });
+      seasonProfile.year = latest;
+      seasonProfile.minGames = 1;
+      const model = axisStory.buildAxisModel(seasonProfile);
+      const maxGames = model.maxGames;
+      document.getElementById("axisNote").textContent = latest + " is the most recent season in this file. "
+        + model.eligible.toLocaleString() + " players have at least 1 game, and the most games by one player is " + maxGames + ". "
+        + "Assists, goals, and blocks per game are the three axes. Hockey assists per game set the point color. "
+        + "The closest player uses all four stats. Points start at the league average and move to each player’s rates."
+        + (model.tied.length > 1
+          ? " " + model.tied.length + " players share the closest distance of " + model.winner.distance.toFixed(4) + ": " + model.tied.map((player) => player.name).join(", ") + ". The first name is the player-ID tie break."
+          : " The closest player is " + (model.winner ? model.winner.name : "not available") + ".");
+      axisView = axisStory.mountAxisStory(document.getElementById("axisCanvas"));
+      axisView.setReduced(reducedQuery.matches);
+      axisView.setModel(model);
+      window.axisStoryView = axisView;
+      document.getElementById("axisPlay").onclick = () => axisView.play();
+      document.getElementById("axisPause").onclick = () => axisView.pause();
+      document.getElementById("axisReplay").onclick = () => { axisView.seek(0); axisView.play(); };
+    }
+
+    function seasonsFrom(payload) {
+      const offset = payload.statOffset;
+      const index = new Map(payload.columns.map((column, i) => [column.key, offset + i]));
+      const cell = (row, key) => {
+        const at = index.get(key);
+        return at == null ? null : finite(row[at]);
+      };
+      const availability = {
+        points: index.has("total_points"),
+        offense: index.has("OPointsPlayed"),
+        defense: index.has("DPointsPlayed"),
+      };
+      const seasons = payload.rows.map((row) => ({
+        playerId: String(row[payload.playerIdIndex] || ""),
+        name: row[payload.nameIndex ?? 0],
+        team: row[payload.teamIndex ?? 1] || "",
+        year: row[payload.yearIndex ?? 2],
+        games: cell(row, "Games"),
+        points: availability.points ? cell(row, "total_points") : undefined,
+        oPoints: availability.offense ? cell(row, "OPointsPlayed") : undefined,
+        dPoints: availability.defense ? cell(row, "DPointsPlayed") : undefined,
+        values: {
+          Assists: cell(row, "Assists"),
+          Goals: cell(row, "Goals"),
+          Blocks: cell(row, "Blocks"),
+          HockeyAssists: cell(row, "HockeyAssists"),
+        },
+      }));
+      return { seasons, availability, years: payload.years.slice().sort((a, b) => b - a) };
+    }
+
+    function currentProfile() {
+      const pointsApply = rateEl.value === "per_point" || rateEl.value === "per_side";
+      return averageProfile.profilePlayers(pack.seasons, {
+        scope: scopeEl.value,
+        rate: rateEl.value,
+        year: scopeEl.value === "season" ? Number(yearEl.value) : null,
+        minGames: Number(minGamesEl.value) || 0,
+        minPoints: pointsApply ? Number(minPointsEl.value) || 0 : 0,
+        team: teamEl.value,
+        center: centerEl.value,
+        availability: pack.availability,
+      });
+    }
+
+    function render() {
+      yearEl.disabled = scopeEl.value !== "season";
+      minPointsEl.disabled = rateEl.value === "total" || rateEl.value === "per_game";
+      profile = currentProfile();
+      const rows = profile.rankings;
+      if (!rows.some((row) => keyOf(row) === selectedKey)) selectedKey = rows[0] ? keyOf(rows[0]) : "";
+      const selected = rows.find((row) => keyOf(row) === selectedKey) || null;
+      document.getElementById("scopeNote").textContent = profile.scopeNote;
+      document.getElementById("rateNote").textContent = profile.rateNote;
+      document.getElementById("centerNote").textContent = profile.centerNote;
+      const dropped = profile.seasonsDropped
+        ? " " + profile.seasonsDropped.toLocaleString() + " player-seasons were left out of a sum because one of the four stats was missing. Those seasons were not counted as zero."
+        : "";
+      document.getElementById("population").textContent = profile.message
+        ? profile.message
+        : profile.eligible.toLocaleString() + " eligible players. " + (teamEl.value ? "The average is this team only." : "The average is the eligible field.") + dropped;
+      renderSummary(selected);
+      renderBoard(rows, selected);
+      renderDetail(selected);
+      renderRadar(rows, selected);
+      renderScatter(rows, selected);
+      renderDists(rows, selected);
+      const alternate = profile.alternate && profile.alternate.closest;
+      document.getElementById("alternate").textContent = alternate
+        ? "The " + profile.alternate.center + "-centered ranking’s closest player is " + alternate.name + " (" + teamLabel(alternate.team) + "), distance " + formatDistance(alternate.distance) + "."
+        : "";
+      writeQuery();
+    }
+
+    function renderSummary(selected) {
+      const host = document.getElementById("summary");
+      host.innerHTML = "";
+      const who = document.createElement("article");
+      who.className = "who";
+      if (!selected) {
+        who.innerHTML = "<span>Selected player</span><strong>None</strong>";
+      } else {
+        const heading = selected.rank === 1 ? "Closest to this average" : "Selected player · rank " + selected.rank;
+        who.innerHTML = "<span>" + heading + "</span><strong>" + selected.name + "</strong><em>"
+          + teamLabel(selected.team) + " · " + contextOf(selected) + " · " + formatStat(selected.games) + " games · distance "
+          + formatDistance(selected.distance) + "</em>";
+      }
+      host.appendChild(who);
+      for (const dim of profile.dimensions) {
+        const card = document.createElement("article");
+        card.innerHTML = "<span>" + dim.label + "</span><strong>" + formatStat(dim.mean) + "</strong><em>median " + formatStat(dim.median) + " · sd " + formatStat(dim.std) + "</em>";
+        host.appendChild(card);
+      }
+    }
+
+    function renderBoard(rows, selected) {
+      const body = document.getElementById("board");
+      body.innerHTML = "";
+      if (!rows.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 9;
+        cell.textContent = profile.message || "No ranking.";
+        row.appendChild(cell);
+        body.appendChild(row);
+        return;
+      }
+      for (const ranked of rows.slice(0, 10)) {
+        const row = document.createElement("tr");
+        row.tabIndex = 0;
+        if (ranked.rank === 1) row.classList.add("closest");
+        if (keyOf(ranked) === selectedKey) row.classList.add("selected");
+        const cells = [
+          String(ranked.rank),
+          ranked.name,
+          teamLabel(ranked.team),
+          contextOf(ranked),
+          formatStat(ranked.values.Assists),
+          formatStat(ranked.values.Goals),
+          formatStat(ranked.values.Blocks),
+          formatStat(ranked.values.HockeyAssists),
+          formatDistance(ranked.distance),
+        ];
+        for (const text of cells) {
+          const cell = document.createElement("td");
+          cell.textContent = text;
+          row.appendChild(cell);
+        }
+        row.addEventListener("click", () => selectKey(keyOf(ranked)));
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectKey(keyOf(ranked));
+          }
+        });
+        body.appendChild(row);
+      }
+    }
+
+    function renderDetail(selected) {
+      const host = document.getElementById("detail");
+      if (!selected) {
+        host.innerHTML = "";
+        return;
+      }
+      const lines = profile.dimensions.map((dim) => {
+        return "<tr><td>" + dim.label + "</td><td>" + formatStat(selected.values[dim.key]) + "</td><td>"
+          + formatStat(dim.mean) + "</td><td>" + formatStat(dim.median) + "</td><td>" + formatSigned(selected.z[dim.key]) + "</td></tr>";
+      }).join("");
+      host.innerHTML = "<p><strong>" + selected.name + "</strong> · distance " + formatDistance(selected.distance)
+        + " · rank " + selected.rank + " of " + profile.eligible.toLocaleString() + "</p>"
+        + "<table><thead><tr><th>Statistic</th><th>Player</th><th>Mean</th><th>Median</th><th>Ranking z</th></tr></thead><tbody>"
+        + lines + "</tbody></table>";
+    }
+
+    function formatSigned(value) {
+      if (!Number.isFinite(value)) return "—";
+      const rounded = Math.round(value * 100) / 100;
+      if (rounded === 0) return "0";
+      const text = Math.abs(rounded).toFixed(2);
+      return rounded > 0 ? "+" + text : "−" + text;
+    }
+
+    function renderRadar(rows, selected) {
+      const labels = {};
+      for (const dim of profile.dimensions) labels[dim.key] = dim.label;
+      const radarRows = rows.map((row) => ({
+        playerId: keyOf(row),
+        name: row.name,
+        team: row.team,
+        year: row.year,
+        games: row.games == null ? 0 : row.games,
+        values: row.values,
+      }));
+      const built = radarChart.radarProfiles(radarRows, averageProfile.FOUR_STATS, selected ? [keyOf(selected)] : [], {
+        minGames: 0,
+        labels,
+      });
+      for (const dim of built.dimensions) dim.label = labels[dim.key] || dim.key;
+      for (const player of built.players) player.color = "#1f4b99";
+      built.title = selected ? selected.name : "Average profile";
+      built.subtitle = profile.eligible.toLocaleString() + " eligible players";
+      radarView.setModel(built, { animate: true });
+      const readout = document.getElementById("radarReadout");
+      if (!selected) {
+        readout.textContent = "";
+        radarCanvas.setAttribute("aria-label", "Four-stat radar");
+        return;
+      }
+      const text = profile.dimensions.map((dim) => dim.label + " " + formatStat(selected.values[dim.key]) + " (mean " + formatStat(dim.mean) + ")").join(" · ");
+      readout.textContent = selected.name + ": " + text;
+      radarCanvas.setAttribute("aria-label", selected.name + ". " + text);
+    }
+
+    function renderScatter(rows, selected) {
+      const xDim = profile.dimensions.find((dim) => dim.key === "Assists");
+      const yDim = profile.dimensions.find((dim) => dim.key === "Goals");
+      const closest = rows[0];
+      scatterView.setModel({
+        xLabel: xDim ? xDim.label : "Assists",
+        yLabel: yDim ? yDim.label : "Goals",
+        xCenter: xDim ? xDim.center : 0,
+        yCenter: yDim ? yDim.center : 0,
+        sizeCenter: profile.dimensions.find((dim) => dim.key === "Blocks")?.center || 0,
+        empty: profile.message,
+        selectedKey,
+        closestKey: closest ? keyOf(closest) : "",
+        points: rows.map((row) => ({
+          key: keyOf(row),
+          name: row.name,
+          team: row.team,
+          year: row.year,
+          rank: row.rank,
+          x: row.values.Assists,
+          y: row.values.Goals,
+          size: row.values.Blocks,
+          colorValue: row.values.HockeyAssists,
+        })),
+      });
+      if (selected) {
+        scatterCanvas.setAttribute("aria-label", selected.name + ". Assists " + formatStat(selected.values.Assists) + ", goals " + formatStat(selected.values.Goals) + ", blocks " + formatStat(selected.values.Blocks) + ", hockey assists " + formatStat(selected.values.HockeyAssists) + ".");
+      }
+    }
+
+    function renderDists(rows, selected) {
+      const host = document.getElementById("dists");
+      host.innerHTML = "";
+      const dims = profile.dimensions.length ? profile.dimensions : averageProfile.FOUR_STATS.map((key) => ({ key, label: key, mean: null, median: null }));
+      for (const dim of dims) {
+        const card = document.createElement("article");
+        card.className = "dist-card";
+        const title = document.createElement("span");
+        title.textContent = dim.label;
+        const canvas = document.createElement("canvas");
+        const caption = document.createElement("span");
+        caption.innerHTML = "<span class='mean-key'>Mean " + formatStat(dim.mean) + "</span> · <span class='median-key'>median " + formatStat(dim.median) + "</span>";
+        card.append(title, canvas, caption);
+        host.appendChild(card);
+        if (!histograms[dim.key]) histograms[dim.key] = averageCharts.mountHistogram(canvas);
+        else histograms[dim.key] = histograms[dim.key].canvas === canvas ? histograms[dim.key] : averageCharts.mountHistogram(canvas);
+        histograms[dim.key].canvas = canvas;
+        histograms[dim.key].setReduced(reducedQuery.matches);
+        histograms[dim.key].setModel({
+          label: dim.label,
+          values: rows.map((row) => row.values[dim.key]).filter((value) => Number.isFinite(value)),
+          mean: dim.mean,
+          median: dim.median,
+          selected: selected ? selected.values[dim.key] : null,
+        });
+      }
+    }
+
+    function selectKey(key) {
+      selectedKey = key;
+      suggestionsEl.hidden = true;
+      render();
+    }
+
+    function showRadarTip(hit, x, y) {
+      if (!hit) {
+        radarTip.hidden = true;
+        return;
+      }
+      radarTip.hidden = false;
+      radarTip.innerHTML = "<strong>" + hit.label + "</strong><br>" + formatStat(hit.value) + " · mean " + formatStat(hit.mean) + " · z " + formatSigned(hit.z);
+      const bounds = document.getElementById("radarStage").getBoundingClientRect();
+      radarTip.style.left = Math.min(bounds.width - 180, x + 12) + "px";
+      radarTip.style.top = Math.max(8, y - 48) + "px";
+    }
+
+    function renderSuggestions() {
+      const query = searchEl.value.trim().toLowerCase();
+      suggestionsEl.innerHTML = "";
+      if (!profile || !query) {
+        suggestionsEl.hidden = true;
+        return;
+      }
+      const matches = profile.rankings.filter((row) => row.name.toLowerCase().includes(query)).slice(0, 8);
+      if (!matches.length) {
+        suggestionsEl.hidden = false;
+        const item = document.createElement("li");
+        item.textContent = "No eligible player matches.";
+        suggestionsEl.appendChild(item);
+        return;
+      }
+      for (const row of matches) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = row.name + " · " + teamLabel(row.team) + " · " + contextOf(row);
+        button.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          searchEl.value = "";
+          selectKey(keyOf(row));
+        });
+        item.appendChild(button);
+        suggestionsEl.appendChild(item);
+      }
+      suggestionsEl.hidden = false;
+    }
+
+    function moveSelection(step) {
+      if (!profile || !profile.rankings.length) return;
+      const index = Math.max(0, profile.rankings.findIndex((row) => keyOf(row) === selectedKey));
+      const next = profile.rankings[Math.min(profile.rankings.length - 1, Math.max(0, index + step))];
+      if (next) selectKey(keyOf(next));
+    }
+
+    for (const el of [scopeEl, yearEl, rateEl, centerEl, teamEl]) el.addEventListener("change", render);
+    minGamesEl.addEventListener("change", render);
+    minPointsEl.addEventListener("change", render);
+    searchEl.addEventListener("input", renderSuggestions);
+    scatterCanvas.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+        event.preventDefault();
+        moveSelection(1);
+      } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        moveSelection(-1);
+      }
+    });
+    if (reducedQuery.addEventListener) {
+      reducedQuery.addEventListener("change", () => {
+        radarView.setOptions({ reduced: reducedQuery.matches });
+        scatterView.setReduced(reducedQuery.matches);
+      });
+    }
+
+    fetch("data/player_scatter.json")
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load player stats");
+        return res.json();
+      })
+      .then((payload) => {
+        pack = seasonsFrom(payload);
+        mountLatestSeason();
+        yearEl.innerHTML = "";
+        for (const year of pack.years) {
+          const option = document.createElement("option");
+          option.value = String(year);
+          option.textContent = String(year);
+          yearEl.appendChild(option);
+        }
+        if (yearEl.dataset.wanted && pack.years.map(String).includes(yearEl.dataset.wanted)) yearEl.value = yearEl.dataset.wanted;
+        const teams = [...new Set(pack.seasons.map((row) => row.team).filter(Boolean))].sort();
+        for (const team of teams) {
+          const option = document.createElement("option");
+          option.value = team;
+          option.textContent = teamLabel(team);
+          teamEl.appendChild(option);
+        }
+        if (teamEl.dataset.wanted) teamEl.value = teamEl.dataset.wanted;
+        applyQuery();
+        render();
+        window.averageProfileView = { profile: () => profile, keyOf, pack };
+      })
+      .catch((error) => {
+        document.getElementById("population").textContent = error.message;
+      });
+    applyQuery();
+  </script>
+</body>
+</html>

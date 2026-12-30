@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Most average UFA player, latest season</title>
+  <meta name="description" content="The latest UFA season, plotted from the league average to each player. Closest means closest to the average, not the best player."/>
+  <style>
+    :root { --ink:#142033; --muted:#5b6b7c; --line:#d7dee7; --accent:#1f4b99; --bg:#f4f7fb; --teal:#0f766e; --hot:#c45c26; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 16px 72px; }
+    h1 { font-family: Georgia, serif; font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.12; margin: 0 0 10px; }
+    p { margin: 0 0 12px; line-height: 1.5; }
+    .lede { max-width: 62ch; color: var(--muted); font-size: 1.08rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    a.btn, button.btn { font: inherit; font-weight: 700; text-decoration: none; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+    .primary { background: var(--accent); color: #fff; }
+    .secondary { background: #e8eef8; color: var(--ink); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+    .stage { height: min(68vh, 560px); min-height: 380px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; background: #fff; }
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+    .facts article { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .facts span { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; }
+    .facts strong { display: block; margin-top: 2px; font-size: 1.25rem; }
+    .who { margin-top: 16px; border-top: 4px solid var(--teal); }
+    .who span { display: block; color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .who strong { display: block; margin: 4px 0 8px; font-size: 1.15rem; }
+    .read { margin-top: 18px; color: var(--muted); }
+    .read li { margin: 6px 0; }
+    .links { margin-top: 18px; }
+    .links a { color: var(--accent); }
+    .status { color: var(--muted); min-height: 1.2em; }
+    @media (max-width: 700px) { .facts { grid-template-columns: 1fr 1fr; } .stage { height: 78vw; min-height: 300px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 id="title">Most average player, latest season</h1>
+    <p class="lede" id="lede">Each point starts at the league average and moves to that player’s assists, goals, and blocks per game. Purple means more hockey assists. The highlighted names are closest to the four-stat average. Closer is not better.</p>
+    <div class="actions">
+      <button class="btn primary" id="play" type="button">Play</button>
+      <button class="btn secondary" id="pause" type="button">Pause</button>
+      <button class="btn secondary" id="replay" type="button">Replay</button>
+      <a class="btn primary" id="download" href="media/most-average-season.mp4" download>Download video</a>
+      <button class="btn secondary" id="copy" type="button">Copy link</button>
+    </div>
+    <p class="status" id="copyNote"></p>
+    <section class="card">
+      <div class="stage"><canvas id="chart" aria-label="Latest season three-axis animation"></canvas></div>
+    </section>
+    <div class="facts" id="facts"></div>
+    <section class="card who" id="who"></section>
+    <section class="read">
+      <h2>How to read it</h2>
+      <ul>
+        <li>The orange diamond is the league average.</li>
+        <li>A, G, B, and HA are assists, goals, blocks, and hockey assists per game.</li>
+        <li>Distance is how far a player’s four numbers sit from those averages. A smaller number is closer.</li>
+      </ul>
+    </section>
+    <p class="links"><a href="average.html">Full explorer</a> · <a href="players.html">Scatter</a> · <a href="../index.html">Home</a></p>
+  </div>
+  <script src="average_profile.js"></script>
+  <script src="axis_story.js"></script>
+  <script>
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const chart = document.getElementById("chart");
+    const exporting = new URLSearchParams(location.search).has("export");
+    if (exporting) {
+      chart.dataset.export = "1";
+      chart.width = 1280;
+      chart.height = 720;
+      chart.style.width = "1280px";
+      chart.style.height = "720px";
+      document.querySelector(".stage").style.height = "720px";
+    }
+    const view = axisStory.mountAxisStory(chart);
+    view.setReduced(reduced.matches);
+    let model = null;
+
+    function teamLabel(team) {
+      const text = String(team || "");
+      return text ? text.charAt(0).toUpperCase() + text.slice(1) : "No team";
+    }
+    function num(value) {
+      return Number.isFinite(value) ? value.toFixed(2) : "—";
+    }
+    function fact(label, value) {
+      return "<article><span>" + label + "</span><strong>" + value + "</strong></article>";
+    }
+
+    function render(profile) {
+      model = axisStory.buildAxisModel(profile);
+      view.setModel(model);
+      document.title = "Most average player, " + model.year;
+      document.getElementById("title").textContent = "Most average player, " + model.year;
+      const names = (model.tied || []).map((player) => player.name + " (" + teamLabel(player.team) + ")");
+      const shared = model.winner
+        ? "A " + num(model.winner.assists) + " · G " + num(model.winner.goals) + " · B " + num(model.winner.blocks) + " · HA " + num(model.winner.hockey)
+        : "";
+      document.getElementById("facts").innerHTML = [
+        fact("Season", model.year),
+        fact("Players", model.eligible.toLocaleString()),
+        fact("Games so far", "1–" + model.maxGames),
+        fact("Closest distance", model.winner ? model.winner.distance.toFixed(3) : "—"),
+      ].join("");
+      document.getElementById("who").innerHTML = model.winner
+        ? "<span>Closest to the average</span><strong>" + names.join(", ") + "</strong><p>" + shared + " per game. "
+          + (names.length > 1 ? "They share the same rates, so they share the distance. The first name is the player-ID tie break." : "")
+          + "</p><p>League average: A " + num(model.means.assists) + " · G " + num(model.means.goals) + " · B " + num(model.means.blocks) + " · HA " + num(model.means.hockey) + ".</p>"
+        : "<p>No eligible players.</p>";
+      window.seasonView = { model, view, year: model.year };
+      window.exportReady = true;
+    }
+
+    document.getElementById("play").onclick = () => view.play();
+    document.getElementById("pause").onclick = () => view.pause();
+    document.getElementById("replay").onclick = () => { view.seek(0); view.play(); };
+    document.getElementById("copy").onclick = async () => {
+      const url = location.origin + location.pathname;
+      try {
+        await navigator.clipboard.writeText(url);
+        document.getElementById("copyNote").textContent = "Link copied.";
+      } catch (error) {
+        document.getElementById("copyNote").textContent = url;
+      }
+    };
+
+    function finite(value) {
+      if (value == null || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+    function seasonsFrom(payload) {
+      const offset = payload.statOffset;
+      const index = new Map(payload.columns.map((column, i) => [column.key, offset + i]));
+      const cell = (row, key) => {
+        const at = index.get(key);
+        return at == null ? null : finite(row[at]);
+      };
+      return payload.rows.map((row) => ({
+        playerId: String(row[payload.playerIdIndex] || ""),
+        name: row[payload.nameIndex ?? 0],
+        team: row[payload.teamIndex ?? 1] || "",
+        year: row[payload.yearIndex ?? 2],
+        games: cell(row, "Games"),
+        values: {
+          Assists: cell(row, "Assists"),
+          Goals: cell(row, "Goals"),
+          Blocks: cell(row, "Blocks"),
+          HockeyAssists: cell(row, "HockeyAssists"),
+        },
+      }));
+    }
+
+    fetch("data/player_scatter.json")
+      .then((res) => res.json())
+      .then((payload) => {
+        const seasons = seasonsFrom(payload);
+        const years = payload.years.slice().sort((a, b) => b - a);
+        const profile = averageProfile.profilePlayers(seasons, {
+          scope: "season", rate: "per_game", year: years[0], minGames: 1, center: "mean",
+        });
+        profile.year = years[0];
+        profile.minGames = 1;
+        render(profile);
+      })
+      .catch((error) => {
+        document.getElementById("lede").textContent = error.message;
+      });
+  </script>
+</body>
+</html>

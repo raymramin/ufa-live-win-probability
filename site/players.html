@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Player stat scatter — UFA</title>
+  <style>
+    :root {
+      --ink:#142033; --muted:#5b6b7c; --line:#d7dee7; --accent:#1f4b99;
+      --bg:#f7f9fc; --card:#fff; --point:#1f4b99; --hot:#c45c26;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .wrap { max-width: 1180px; margin: 20px auto; padding: 0 16px 40px; }
+    h1 { font-family: Georgia, serif; font-size: 1.7rem; margin: 0 0 6px; }
+    a { color: var(--accent); }
+    .meta { color: var(--muted); font-size: .95rem; margin: 0 0 16px; }
+    .controls, .toolbar {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .controls { grid-template-columns: 140px 1fr 1fr; }
+    .toolbar { grid-template-columns: 1.3fr 1fr auto; align-items: end; }
+    @media (max-width: 720px) {
+      .controls, .toolbar, .summary { grid-template-columns: 1fr; }
+    }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: .82rem; font-weight: 700; color: var(--muted); }
+    select, input[type="number"], input[type="search"] {
+      font: inherit;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .pair { display: flex; gap: 8px; align-items: center; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+    input[type="number"] { width: 72px; }
+    .check {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--ink);
+      min-height: 42px;
+    }
+    .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+    .search { position: relative; }
+    .suggestions {
+      position: absolute;
+      z-index: 4;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      margin: 0;
+      padding: 4px;
+      list-style: none;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(20, 32, 51, .12);
+    }
+    .suggestions[hidden] { display: none; }
+    .suggestions button {
+      width: 100%;
+      text-align: left;
+      font: inherit;
+      font-weight: 600;
+      color: var(--ink);
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+    .suggestions button:hover, .suggestions button:focus { background: #e8eef8; }
+    .suggestions .none { padding: 8px 10px; color: var(--muted); font-weight: 600; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .summary div {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .summary span { display: block; color: var(--muted); font-size: .75rem; font-weight: 700; }
+    .summary strong { font-size: 1.02rem; }
+    .picked {
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--hot);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      background: #fff8f4;
+    }
+    .picked[hidden] { display: none; }
+    .picked .name { font-weight: 750; }
+    .picked .sub, .picked .notice { color: var(--muted); font-size: .85rem; margin: 2px 0 0; }
+    .picked .stats { margin-top: 4px; font-size: .9rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 14px 12px;
+      box-shadow: 0 8px 24px rgba(20, 32, 51, .05);
+    }
+    .status { color: var(--muted); font-size: .9rem; margin: 0 0 8px; min-height: 1.3em; }
+    .plot {
+      position: relative;
+      height: min(70vh, 680px);
+      min-height: 420px;
+    }
+    canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+    .tip {
+      position: absolute;
+      z-index: 2;
+      pointer-events: none;
+      background: var(--ink);
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      min-width: 140px;
+      max-width: 260px;
+      box-shadow: 0 8px 20px rgba(20, 32, 51, .25);
+    }
+    .tip[hidden] { display: none; }
+    .tip .name { font-weight: 750; font-size: .95rem; }
+    .tip .sub { color: #c5d0de; font-size: .78rem; margin-top: 2px; }
+    .tip .stat { font-size: .82rem; margin-top: 4px; }
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .empty[hidden] { display: none; }
+    .rank-panel { margin-top: 18px; }
+    .rank-panel h2 { font-family: Georgia, serif; font-size: 1.35rem; margin: 0 0 6px; }
+    .rank-panel h3 { font-size: 1.05rem; margin: 16px 0 6px; }
+    .rank-controls { grid-template-columns: 140px 160px 1fr 1fr; }
+    .rank-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+    button.primary {
+      font: inherit;
+      font-weight: 700;
+      color: #fff;
+      background: var(--accent);
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    .stat-picker { border: 0; margin: 0 0 12px; padding: 0; }
+    .stat-picker legend { font-size: .82rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    .stat-checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 6px;
+      max-height: 220px;
+      overflow: auto;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .stat-checks label {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .table-wrap { overflow-x: auto; }
+    table.leader, table.detail { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    table.leader th, table.leader td, table.detail th, table.detail td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    table.leader tbody tr { cursor: pointer; }
+    table.leader tbody tr:hover { background: #f3f6fb; }
+    table.leader tr.rank-first { background: #e6f5f2; }
+    table.leader tr.focused { box-shadow: inset 3px 0 0 var(--accent); }
+    table.leader .dev { color: var(--muted); font-size: .78rem; }
+    .z-above { color: #1f4b99; font-weight: 700; }
+    .z-below { color: #c45c26; font-weight: 700; }
+    .z-even { color: var(--muted); font-weight: 700; }
+    .legend { color: var(--muted); font-size: .82rem; margin: 8px 0 0; }
+    #rankDetail[hidden], #rankScatterNote[hidden] { display: none; }
+    #rankScatterNote { margin: 10px 0 0; }
+    .radar-panel { margin-top: 18px; }
+    .radar-panel h2 { font-family: Georgia, serif; font-size: 1.35rem; margin: 0 0 6px; }
+    .radar-layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .radar-stage { position: relative; height: min(68vh, 640px); min-height: 420px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+    .radar-stage canvas { width: 100%; height: 100%; display: block; }
+    .radar-stage.vertical {
+      width: min(100%, 420px);
+      height: auto;
+      aspect-ratio: 9 / 16;
+      margin: 0 auto;
+      background: #0e1726;
+      border-color: #0e1726;
+    }
+    .radar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+    button.secondary, button.tiny {
+      font: inherit;
+      font-weight: 700;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    button.tiny { padding: 4px 8px; border-radius: 8px; font-size: .78rem; }
+    .roster { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .roster li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .swatch { width: 12px; height: 12px; border-radius: 99px; display: inline-block; }
+    .radar-summary p { margin: 0 0 8px; }
+    #radarTip { z-index: 3; max-width: 320px; min-width: 220px; }
+    @media (max-width: 800px) {
+      .radar-layout { grid-template-columns: 1fr; }
+      .radar-stage { min-height: 300px; height: min(92vw, 70vh); }
+      .radar-stage.vertical { height: auto; }
+    }
+    .story-panel { margin-top: 18px; }
+    .story-panel h2 { font-family: Georgia, serif; font-size: 1.35rem; margin: 0 0 6px; }
+    .story-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); gap: 16px; align-items: start; }
+    .story-stage {
+      width: min(100%, 420px);
+      aspect-ratio: 9 / 16;
+      margin: 0 auto;
+      background: #0e1726;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .story-stage canvas { width: 100%; height: 100%; display: block; cursor: default; }
+    .story-controls, .story-stages { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+    .story-progress { width: 100%; accent-color: var(--accent); }
+    .story-stages button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .story-side .status { margin-bottom: 8px; }
+    @media (max-width: 800px) {
+      .story-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Player stat scatter</h1>
+    <p class="meta">Each point is one player in the selected season. Hover a point to see the name, or click it to keep it selected. <a href="average.html">Four-stat average</a> · <a href="#rankPanel">Most average ranking</a> · <a href="#radarPanel">Radar comparison</a> · <a href="#storyPanel">Story Mode</a> · <a href="../index.html">Back</a></p>
+    <div class="controls">
+      <label>Year
+        <select id="year"></select>
+      </label>
+      <label>X axis
+        <select id="xAxis"></select>
+      </label>
+      <label>Y axis
+        <select id="yAxis"></select>
+      </label>
+    </div>
+    <div class="toolbar">
+      <label>Minimum games: <span id="minGamesText">1</span>
+        <span class="pair">
+          <input id="minGames" type="range" min="1" max="17" value="1" aria-label="Minimum games played">
+          <input id="minGamesNumber" type="number" min="1" max="17" value="1" aria-label="Minimum games played number">
+        </span>
+      </label>
+      <label class="search">Search players
+        <input id="search" type="search" placeholder="Name in this season" autocomplete="off">
+        <ul id="suggestions" hidden></ul>
+      </label>
+      <label class="check">
+        <input id="showAverage" type="checkbox" checked>
+        Show League Average
+      </label>
+    </div>
+    <div class="summary" id="summary">
+      <div><span>Eligible players</span><strong id="sumCount">—</strong></div>
+      <div><span id="sumXMeanLabel">X-axis mean</span><strong id="sumXMean">—</strong></div>
+      <div><span id="sumYMeanLabel">Y-axis mean</span><strong id="sumYMean">—</strong></div>
+      <div><span id="sumXMedLabel">X-axis median</span><strong id="sumXMed">—</strong></div>
+      <div><span id="sumYMedLabel">Y-axis median</span><strong id="sumYMed">—</strong></div>
+    </div>
+    <div class="card">
+      <p class="status" id="status">Loading player stats…</p>
+      <div class="picked" id="picked" hidden>
+        <div class="name" id="pickedName"></div>
+        <div class="sub" id="pickedSub"></div>
+        <div class="stats" id="pickedStats"></div>
+        <p class="notice" id="pickedNotice" hidden></p>
+      </div>
+      <div class="plot" id="plot">
+        <canvas id="chart"></canvas>
+        <div class="empty" id="empty" hidden>No players have both of these stats in this year.</div>
+        <div class="tip" id="tip" hidden>
+          <div class="name" id="tipName"></div>
+          <div class="sub" id="tipSub"></div>
+          <div class="stat" id="tipX"></div>
+          <div class="stat" id="tipY"></div>
+          <div class="stat" id="tipRank" hidden></div>
+        </div>
+      </div>
+    </div>
+    <section class="card rank-panel" id="rankPanel">
+      <h2>Most average player</h2>
+      <p class="meta">This ranks distance from the league average. It is not a measure of skill or quality. A score of 0 matches the league mean on every statistic used. Lower scores are closer to average, and both above-average and below-average gaps count. The ranking uses every checked statistic, not only the two scatter axes.</p>
+      <div class="controls rank-controls">
+        <label>Year
+          <select id="rankYear"></select>
+        </label>
+        <label>Minimum games
+          <input id="rankMinGames" type="number" min="1" max="17" value="1">
+        </label>
+        <label>Analysis mode
+          <select id="rankMode">
+            <option value="per_game" selected>Per-Game Statistics</option>
+            <option value="season_total">Season Totals</option>
+          </select>
+        </label>
+        <label>Preset
+          <select id="rankPreset">
+            <option value="original_five" selected>Original Five</option>
+            <option value="overall_eight">Overall Eight</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+      </div>
+      <div class="rank-actions">
+        <label class="check">
+          <input id="highlightAverage" type="checkbox">
+          Highlight Most Average Players
+        </label>
+        <button class="primary" id="rankCalculate" type="button">Calculate Rankings</button>
+        <button class="secondary" id="storyOpen" type="button">Play Story Mode</button>
+      </div>
+      <fieldset class="stat-picker">
+        <legend>Statistics</legend>
+        <div id="statChecks" class="stat-checks"></div>
+      </fieldset>
+      <p class="status" id="rankNotes"></p>
+      <p class="status" id="rankStatus">Rankings update when the year, games minimum, or statistics change.</p>
+      <div class="table-wrap">
+        <table class="leader" id="leaderboard">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Player</th>
+              <th>Team</th>
+              <th>Year</th>
+              <th>Games</th>
+              <th>Distance</th>
+              <th>Deviations</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="rankDetail" hidden>
+        <h3 id="rankDetailName"></h3>
+        <p id="rankDetailSummary"></p>
+        <div class="table-wrap">
+          <table class="detail">
+            <thead>
+              <tr>
+                <th>Statistic</th>
+                <th>Player value</th>
+                <th>League average</th>
+                <th>Standardized difference</th>
+              </tr>
+            </thead>
+            <tbody id="rankDetailBody"></tbody>
+          </table>
+        </div>
+        <p class="legend">Blue is above the league average. Orange is below it. Both move a player away from average.</p>
+      </div>
+      <p class="notice" id="rankScatterNote" hidden></p>
+    </section>
+    <section class="card radar-panel" id="radarPanel">
+      <h2>Radar comparison</h2>
+      <p class="meta">Each axis is a z-score. The dashed polygon is the league average, drawn at the same radius on every axis. Farther out is above average on that statistic, and farther in is below it. A larger shape is not a better player. The scale runs from −2 to +2 standard deviations, and only the drawing is clipped past that.</p>
+      <div class="controls rank-controls">
+        <label>Mode
+          <select id="radarMode">
+            <option value="per_game" selected>Per-Game Statistics</option>
+            <option value="season_total">Season Totals</option>
+          </select>
+        </label>
+        <label>Preset
+          <select id="radarPreset">
+            <option value="original_five" selected>Original Five</option>
+            <option value="overall_eight">Overall Eight</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label>Animation (ms)
+          <input id="radarDuration" type="number" min="0" max="4000" value="700">
+        </label>
+      </div>
+      <div class="radar-actions">
+        <button class="primary" id="radarTop" type="button">Compare Top 3</button>
+        <button class="secondary" id="radarMatch" type="button">Match ranking statistics</button>
+        <button class="secondary" id="radarReplay" type="button">Replay Animation</button>
+        <button class="secondary" id="radarReset" type="button">Reset comparison</button>
+      </div>
+      <div class="radar-actions">
+        <label class="check">
+          <input id="radarFollow" type="checkbox" checked>
+          Add leaderboard picks
+        </label>
+        <label class="check">
+          <input id="radarAverage" type="checkbox" checked>
+          Show league-average polygon
+        </label>
+        <label class="check">
+          <input id="radarVertical" type="checkbox">
+          Vertical Preview
+        </label>
+      </div>
+      <label class="search">Find a player to compare
+        <input id="radarSearch" type="search" placeholder="Name in this season" autocomplete="off">
+        <ul id="radarSuggestions" class="suggestions" hidden></ul>
+      </label>
+      <p class="status" id="radarSettings"></p>
+      <p class="status" id="radarPopulation"></p>
+      <p class="status" id="radarNotes"></p>
+      <div class="radar-layout">
+        <div>
+          <fieldset class="stat-picker">
+            <legend>Radar statistics</legend>
+            <div id="radarChecks" class="stat-checks"></div>
+          </fieldset>
+          <ul class="roster" id="radarRoster"></ul>
+        </div>
+        <div>
+          <div class="radar-stage" id="radarStage">
+            <canvas id="radarChart"></canvas>
+            <div class="tip" id="radarTip" hidden>
+              <div class="name" id="radarTipName"></div>
+              <div class="stat" id="radarTipBody"></div>
+            </div>
+          </div>
+          <div class="radar-summary" id="radarSummary"></div>
+        </div>
+      </div>
+    </section>
+    <section class="card story-panel" id="storyPanel">
+      <h2>Story Mode</h2>
+      <p class="meta">A 9:16 preview of the elimination sequence. It uses this page’s season, minimum games, ranking statistics, and scatter axes. Players leave in ranking order. The score is distance from the league average.</p>
+      <div class="story-layout">
+        <div class="story-stage" id="storyStage">
+          <canvas id="storyChart" width="1080" height="1920"></canvas>
+        </div>
+        <div class="story-side">
+          <div class="story-controls">
+            <button class="primary" id="storyPlay" type="button">Play</button>
+            <button class="secondary" id="storyPause" type="button">Pause</button>
+            <button class="secondary" id="storyRestart" type="button">Restart</button>
+            <button class="secondary" id="storyReplay" type="button">Replay current stage</button>
+          </div>
+          <label>Progress
+            <input id="storyProgress" class="story-progress" type="range" min="0" max="1000" value="0" step="1" aria-label="Story progress">
+          </label>
+          <p class="status" id="storyClock">0:00 / 0:00 · Chart</p>
+          <label>Playback speed
+            <select id="storySpeed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+          <div class="story-stages" id="storyStages"></div>
+          <p class="status" id="storyPopulation"></p>
+          <p class="status" id="storyUnplotted"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="average_rank.js"></script>
+  <script src="radar_chart.js"></script>
+  <script src="scatter_story.js"></script>
+  <script>
+    const yearEl = document.getElementById("year");
+    const xEl = document.getElementById("xAxis");
+    const yEl = document.getElementById("yAxis");
+    const statusEl = document.getElementById("status");
+    const canvas = document.getElementById("chart");
+    const plotEl = document.getElementById("plot");
+    const tip = document.getElementById("tip");
+    const emptyEl = document.getElementById("empty");
+    const ctx = canvas.getContext("2d");
+
+    const minGamesEl = document.getElementById("minGames");
+    const minGamesNumber = document.getElementById("minGamesNumber");
+    const minGamesText = document.getElementById("minGamesText");
+    const searchEl = document.getElementById("search");
+    const suggestionsEl = document.getElementById("suggestions");
+    const showAverageEl = document.getElementById("showAverage");
+    const pickedEl = document.getElementById("picked");
+    const pickedNotice = document.getElementById("pickedNotice");
+    const rankYear = document.getElementById("rankYear");
+    const rankMinGames = document.getElementById("rankMinGames");
+    const rankMode = document.getElementById("rankMode");
+    const rankPreset = document.getElementById("rankPreset");
+    const statChecks = document.getElementById("statChecks");
+    const highlightAverageEl = document.getElementById("highlightAverage");
+    const rankNotes = document.getElementById("rankNotes");
+    const rankStatus = document.getElementById("rankStatus");
+    const leaderboardBody = document.querySelector("#leaderboard tbody");
+    const rankDetail = document.getElementById("rankDetail");
+    const rankScatterNote = document.getElementById("rankScatterNote");
+    const tipRank = document.getElementById("tipRank");
+    const radarMode = document.getElementById("radarMode");
+    const radarPreset = document.getElementById("radarPreset");
+    const radarDuration = document.getElementById("radarDuration");
+    const radarFollow = document.getElementById("radarFollow");
+    const radarAverage = document.getElementById("radarAverage");
+    const radarVertical = document.getElementById("radarVertical");
+    const radarSearch = document.getElementById("radarSearch");
+    const radarSuggestions = document.getElementById("radarSuggestions");
+    const radarChecks = document.getElementById("radarChecks");
+    const radarSettings = document.getElementById("radarSettings");
+    const radarPopulation = document.getElementById("radarPopulation");
+    const radarNotes = document.getElementById("radarNotes");
+    const radarRoster = document.getElementById("radarRoster");
+    const radarSummary = document.getElementById("radarSummary");
+    const radarStage = document.getElementById("radarStage");
+    const radarCanvas = document.getElementById("radarChart");
+    const radarTip = document.getElementById("radarTip");
+    const storyPopulation = document.getElementById("storyPopulation");
+    const storyUnplotted = document.getElementById("storyUnplotted");
+    const storyStages = document.getElementById("storyStages");
+    const storyProgress = document.getElementById("storyProgress");
+    const storyClock = document.getElementById("storyClock");
+    const storySpeed = document.getElementById("storySpeed");
+    const storyCanvas = document.getElementById("storyChart");
+
+    let data = null;
+    let points = [];
+    let hover = -1;
+    let selection = null;
+    let notice = "";
+    let ranking = null;
+    let rankById = new Map();
+    let rankFocusId = null;
+    let applyingChecks = false;
+    let applyingRadar = false;
+    let radarPlayers = [];
+    const radarView = radarChart.mountRadar(radarCanvas, { onHover: showRadarTip });
+    const storyView = scatterStory.mountStory(storyCanvas, { onFrame: onStoryFrame });
+    window.radarView = radarView;
+    window.radarProfiles = radarChart.radarProfiles;
+    window.storyView = storyView;
+    window.scatterStory = scatterStory;
+    let storySignature = "";
+
+    window.rankMostAverage = averageRank.rankMostAverage;
+    window.resolveRankingColumns = averageRank.resolveRankingColumns;
+
+    function columnAt(select) {
+      return data.columns[Number(select.value)];
+    }
+
+    function display(value, kind) {
+      if (kind === "percent") return value * 100;
+      return value;
+    }
+
+    function formatDisplay(value, col) {
+      if (value == null || Number.isNaN(value)) return "—";
+      if (col.kind === "percent") {
+        const shown = value.toFixed(1).replace(/\.0$/, "");
+        return shown + "%";
+      }
+      if (col.kind === "int") return Math.round(value).toLocaleString();
+      const abs = Math.abs(value);
+      if (abs >= 100) return value.toFixed(1).replace(/\.0$/, "");
+      if (abs >= 10) return value.toFixed(2).replace(/0$/, "").replace(/\.0$/, "");
+      return value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+    }
+
+    function niceStep(range, targetCount) {
+      const rough = range / Math.max(targetCount, 1);
+      const exp = Math.floor(Math.log10(rough));
+      const base = Math.pow(10, exp);
+      const error = rough / base;
+      const factor = error <= 1.5 ? 1 : error <= 3 ? 2 : error <= 7 ? 5 : 10;
+      return factor * base;
+    }
+
+    function axisScale(min, max, kind) {
+      if (!Number.isFinite(min) || !Number.isFinite(max)) {
+        return { min: 0, max: 1, ticks: [0, 1] };
+      }
+      if (min === max) {
+        const pad = min === 0 ? 1 : Math.abs(min) * 0.08;
+        min -= pad;
+        max += pad;
+      }
+      let step = niceStep(max - min, 5);
+      if (kind === "int") step = Math.max(1, step);
+      let start = Math.floor(min / step) * step;
+      let end = Math.ceil(max / step) * step;
+      if (end <= start) end = start + step;
+      const ticks = [];
+      const guard = start + step * 12;
+      const decimals = Math.min(6, Math.max(0, -Math.floor(Math.log10(step))) + 1);
+      for (let v = start; v <= end + step * 0.01 && v <= guard; v += step) {
+        const snapped = Number(v.toFixed(decimals));
+        ticks.push(Object.is(snapped, -0) ? 0 : snapped);
+      }
+      return { min: start, max: ticks[ticks.length - 1], ticks };
+    }
+
+    let sized = { width: 0, height: 0, dpr: 0 };
+
+    function layout() {
+      const width = plotEl.clientWidth;
+      const height = plotEl.clientHeight;
+      const dpr = window.devicePixelRatio || 1;
+      if (width !== sized.width || height !== sized.height || dpr !== sized.dpr) {
+        canvas.width = Math.max(1, Math.round(width * dpr));
+        canvas.height = Math.max(1, Math.round(height * dpr));
+        sized = { width, height, dpr };
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return {
+        width,
+        height,
+        pad: { l: 72, r: 18, t: 16, b: 54 },
+      };
+    }
+
+    function finite(value) {
+      if (value == null || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function summarize(values) {
+      if (!values.length) {
+        return { mean: null, median: null, std: null, min: null, max: null, count: 0 };
+      }
+      const sorted = values.slice().sort((a, b) => a - b);
+      const count = sorted.length;
+      const mean = sorted.reduce((sum, value) => sum + value, 0) / count;
+      const mid = Math.floor(count / 2);
+      const median = count % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      const variance = sorted.reduce((sum, value) => sum + (value - mean) ** 2, 0) / count;
+      return { mean, median, std: Math.sqrt(variance), min: sorted[0], max: sorted[count - 1], count };
+    }
+
+    function minGames() {
+      return Number(minGamesEl.value);
+    }
+
+    function cleanName(row) {
+      return String(row[data.nameIndex]).replace(/\s+/g, " ").trim();
+    }
+
+    function gamesOf(row) {
+      if (data.gamesColumn < 0) return null;
+      return finite(row[data.statOffset + data.gamesColumn]);
+    }
+
+    function isEligible(row, minimum) {
+      if (data.gamesColumn < 0) return true;
+      const games = gamesOf(row);
+      return games != null && games >= minimum;
+    }
+
+    function findRow(playerId, year) {
+      const seasons = data.lookup && data.lookup[playerId];
+      if (!seasons) return null;
+      const index = seasons[String(year)];
+      return index == null ? null : data.rows[index];
+    }
+
+    // data.league is only the default minGames population. Pass a new minimum
+    // to recompute. options.year and options.require restrict the rows so a
+    // scatter mean describes the same players drawn for those axes.
+    function leagueSummaries(minGamesValue, options) {
+      const minimum = Number(minGamesValue);
+      const require = options && options.require ? options.require : null;
+      const onlyYear = options && options.year != null ? Number(options.year) : null;
+      const cacheKey = `${minimum}|${onlyYear ?? ""}|${require ? require.join("|") : ""}`;
+      if (leagueSummaries.cacheKey === cacheKey) return leagueSummaries.cache;
+      const gamesColumn = data.gamesColumn;
+      const indexes = new Map(data.columns.map((col, index) => [col.key, index]));
+      const years = onlyYear == null ? data.years : [onlyYear];
+      const keys = require || data.columns.map((col) => col.key);
+      const buckets = {};
+      for (const year of years) {
+        const stats = {};
+        for (const key of keys) stats[key] = [];
+        buckets[String(year)] = stats;
+      }
+      for (const row of data.rows) {
+        const year = row[data.yearIndex];
+        if (onlyYear != null && year !== onlyYear) continue;
+        if (gamesColumn >= 0) {
+          const games = finite(row[data.statOffset + gamesColumn]);
+          if (games == null || games < minimum) continue;
+        }
+        if (require) {
+          const missing = require.some((key) => finite(row[data.statOffset + indexes.get(key)]) == null);
+          if (missing) continue;
+        }
+        const stats = buckets[String(year)];
+        if (!stats) continue;
+        for (const key of keys) {
+          const value = finite(row[data.statOffset + indexes.get(key)]);
+          if (value != null) stats[key].push(value);
+        }
+      }
+      const byYear = {};
+      for (const [year, stats] of Object.entries(buckets)) {
+        byYear[year] = {};
+        for (const [key, values] of Object.entries(stats)) byYear[year][key] = summarize(values);
+      }
+      const result = { minGames: minimum, byYear };
+      leagueSummaries.cacheKey = cacheKey;
+      leagueSummaries.cache = result;
+      return result;
+    }
+
+    function currentPoints() {
+      const year = Number(yearEl.value);
+      const minimum = minGames();
+      const xi = Number(xEl.value);
+      const yi = Number(yEl.value);
+      const xCol = data.columns[xi];
+      const yCol = data.columns[yi];
+      let gamesEligible = 0;
+      const out = [];
+      for (const row of data.rows) {
+        if (row[data.yearIndex] !== year) continue;
+        if (!isEligible(row, minimum)) continue;
+        gamesEligible += 1;
+        const rawX = finite(row[data.statOffset + xi]);
+        const rawY = finite(row[data.statOffset + yi]);
+        if (rawX == null || rawY == null) continue;
+        out.push({
+          name: cleanName(row),
+          team: row[data.teamIndex],
+          year: row[data.yearIndex],
+          playerId: row[data.playerIdIndex],
+          x: display(rawX, xCol.kind),
+          y: display(rawY, yCol.kind),
+        });
+      }
+      return { xCol, yCol, points: out, gamesEligible, year };
+    }
+
+    function axisSummary(view) {
+      const summary = leagueSummaries(minGames(), {
+        year: view.year,
+        require: [view.xCol.key, view.yCol.key],
+      });
+      const yearSummary = summary.byYear[String(view.year)] || {};
+      return {
+        x: yearSummary[view.xCol.key] || summarize([]),
+        y: yearSummary[view.yCol.key] || summarize([]),
+      };
+    }
+
+    function formatStat(value, col) {
+      if (value == null) return "—";
+      return formatDisplay(display(value, col.kind), col);
+    }
+
+    function updateSummary(view, stats) {
+      document.getElementById("sumCount").textContent = stats.x.count.toLocaleString();
+      document.getElementById("sumXMeanLabel").textContent = `${view.xCol.label} mean`;
+      document.getElementById("sumYMeanLabel").textContent = `${view.yCol.label} mean`;
+      document.getElementById("sumXMedLabel").textContent = `${view.xCol.label} median`;
+      document.getElementById("sumYMedLabel").textContent = `${view.yCol.label} median`;
+      document.getElementById("sumXMean").textContent = formatStat(stats.x.mean, view.xCol);
+      document.getElementById("sumYMean").textContent = formatStat(stats.y.mean, view.yCol);
+      document.getElementById("sumXMed").textContent = formatStat(stats.x.median, view.xCol);
+      document.getElementById("sumYMed").textContent = formatStat(stats.y.median, view.yCol);
+    }
+
+    function updatePicked(view) {
+      if (!selection && !notice) {
+        pickedEl.hidden = true;
+        return;
+      }
+      pickedEl.hidden = false;
+      pickedNotice.hidden = true;
+      if (!selection) {
+        document.getElementById("pickedName").textContent = "Not on the chart";
+        document.getElementById("pickedSub").textContent = "";
+        document.getElementById("pickedStats").textContent = "";
+        pickedNotice.hidden = false;
+        pickedNotice.textContent = notice;
+        return;
+      }
+      const row = findRow(selection.playerId, selection.year);
+      if (!row) {
+        pickedEl.hidden = true;
+        return;
+      }
+      const rawX = finite(row[data.statOffset + Number(xEl.value)]);
+      const rawY = finite(row[data.statOffset + Number(yEl.value)]);
+      document.getElementById("pickedName").textContent = cleanName(row);
+      document.getElementById("pickedSub").textContent = `${teamLabel(row[data.teamIndex])} · ${row[data.yearIndex]}`;
+      document.getElementById("pickedStats").textContent = `${view.xCol.label}: ${formatStat(rawX, view.xCol)} · ${view.yCol.label}: ${formatStat(rawY, view.yCol)}`;
+      const missing = [];
+      if (rawX == null) missing.push(view.xCol.label);
+      if (rawY == null) missing.push(view.yCol.label);
+      if (missing.length) {
+        pickedNotice.hidden = false;
+        pickedNotice.textContent = `${cleanName(row)} has no ${missing.join(" or ")} in ${row[data.yearIndex]}, so there is no point to highlight.`;
+      }
+    }
+
+    function paintMeanTag(text, x, y) {
+      ctx.save();
+      ctx.font = "600 12px Segoe UI, system-ui, sans-serif";
+      const width = ctx.measureText(text).width + 10;
+      const height = 18;
+      const left = Math.max(8, Math.min(x, ctx.canvas.clientWidth - width - 8));
+      const top = Math.max(8, Math.min(y, plotEl.clientHeight - height - 8));
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(255,255,255,0.94)";
+      ctx.strokeStyle = "#c45c26";
+      ctx.lineWidth = 1;
+      ctx.fillRect(left, top, width, height);
+      ctx.strokeRect(left, top, width, height);
+      ctx.fillStyle = "#9a3412";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, left + width / 2, top + height / 2);
+      ctx.restore();
+    }
+
+    function draw() {
+      if (!data) return;
+      const view = currentPoints();
+      const stats = axisSummary(view);
+      updateSummary(view, stats);
+      updatePicked(view);
+      const box = layout();
+      const { width, height, pad } = box;
+      const plotW = width - pad.l - pad.r;
+      const plotH = height - pad.t - pad.b;
+      ctx.setLineDash([]);
+      ctx.clearRect(0, 0, width, height);
+
+      const plotted = view.points;
+      const minimum = minGames();
+      if (view.gamesEligible === 0) {
+        statusEl.textContent = `No players in ${view.year} have at least ${minimum} game${minimum === 1 ? "" : "s"}.`;
+      } else if (!plotted.length) {
+        statusEl.textContent = `No eligible players in ${view.year} have both ${view.xCol.label} and ${view.yCol.label}.`;
+      } else if (plotted.length === view.gamesEligible) {
+        statusEl.textContent = `${plotted.length.toLocaleString()} eligible players in ${view.year}`;
+      } else {
+        statusEl.textContent = `${plotted.length.toLocaleString()} of ${view.gamesEligible.toLocaleString()} eligible players in ${view.year} have both ${view.xCol.label} and ${view.yCol.label}.`;
+      }
+      if (!plotted.length) {
+        emptyEl.hidden = false;
+        emptyEl.textContent = statusEl.textContent;
+        points = [];
+        explainScatterRank();
+        return;
+      }
+      emptyEl.hidden = true;
+
+      const xs = plotted.map((p) => p.x);
+      const ys = plotted.map((p) => p.y);
+      const xScale = axisScale(Math.min(...xs), Math.max(...xs), view.xCol.kind === "percent" ? "float" : view.xCol.kind);
+      const yScale = axisScale(Math.min(...ys), Math.max(...ys), view.yCol.kind === "percent" ? "float" : view.yCol.kind);
+
+      const sx = (v) => pad.l + ((v - xScale.min) / (xScale.max - xScale.min)) * plotW;
+      const sy = (v) => pad.t + (1 - (v - yScale.min) / (yScale.max - yScale.min)) * plotH;
+
+      ctx.strokeStyle = "#e4ebf3";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#5b6b7c";
+      ctx.font = "12px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const tick of yScale.ticks) {
+        const y = sy(tick);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y);
+        ctx.lineTo(width - pad.r, y);
+        ctx.stroke();
+        ctx.fillStyle = "#5b6b7c";
+        ctx.fillText(formatDisplay(tick, view.yCol), pad.l - 8, y);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const tick of xScale.ticks) {
+        const x = sx(tick);
+        ctx.beginPath();
+        ctx.strokeStyle = "#e4ebf3";
+        ctx.moveTo(x, pad.t);
+        ctx.lineTo(x, height - pad.b);
+        ctx.stroke();
+        ctx.fillStyle = "#5b6b7c";
+        ctx.fillText(formatDisplay(tick, view.xCol), x, height - pad.b + 8);
+      }
+
+      ctx.strokeStyle = "#9aabbd";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, height - pad.b);
+      ctx.lineTo(width - pad.r, height - pad.b);
+      ctx.stroke();
+
+      ctx.fillStyle = "#142033";
+      ctx.font = "600 13px Segoe UI, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(view.xCol.label, pad.l + plotW / 2, height - 4);
+      ctx.save();
+      ctx.translate(16, pad.t + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textBaseline = "middle";
+      ctx.fillText(view.yCol.label, 0, 0);
+      ctx.restore();
+
+      const showLines = showAverageEl.checked && stats.x.count > 0 && stats.y.count > 0;
+      let meanX = null;
+      let meanY = null;
+      if (showLines) {
+        meanX = sx(display(stats.x.mean, view.xCol.kind));
+        meanY = sy(display(stats.y.mean, view.yCol.kind));
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = "#c45c26";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(meanX, pad.t);
+        ctx.lineTo(meanX, height - pad.b);
+        ctx.moveTo(pad.l, meanY);
+        ctx.lineTo(width - pad.r, meanY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      points = plotted.map((p) => ({ ...p, sx: sx(p.x), sy: sy(p.y) }));
+      const selectedIndex = selection
+        ? points.findIndex((p) => p.playerId === selection.playerId && p.year === selection.year)
+        : -1;
+      const highlightOn = highlightAverageEl.checked;
+      const rankOf = (playerId) => {
+        if (!highlightOn) return 0;
+        const row = rankById.get(playerId);
+        return row && row.rank <= 10 ? row.rank : 0;
+      };
+      for (let i = 0; i < points.length; i++) {
+        if (i === hover || i === selectedIndex || rankOf(points[i].playerId)) continue;
+        const p = points[i];
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(31, 75, 153, 0.72)";
+        ctx.arc(p.sx, p.sy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const rankedPoints = points
+        .map((p) => ({ p, rank: rankOf(p.playerId) }))
+        .filter((item) => item.rank)
+        .sort((a, b) => b.rank - a.rank);
+      for (const item of rankedPoints) drawRankMarker(item.p, item.rank);
+      if (hover >= 0 && hover !== selectedIndex && points[hover]) {
+        const p = points[hover];
+        ctx.beginPath();
+        ctx.fillStyle = "#c45c26";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.arc(p.sx, p.sy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (selectedIndex >= 0) {
+        const p = points[selectedIndex];
+        ctx.beginPath();
+        ctx.strokeStyle = "#c45c26";
+        ctx.lineWidth = 2;
+        ctx.arc(p.sx, p.sy, 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.fillStyle = "#c45c26";
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 3;
+        ctx.arc(p.sx, p.sy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (showLines) {
+        paintMeanTag(formatStat(stats.x.mean, view.xCol), meanX + 8, pad.t + 4);
+        paintMeanTag(formatStat(stats.y.mean, view.yCol), pad.l + 8, meanY - 22);
+      }
+      explainScatterRank();
+    }
+
+    function drawRankMarker(p, rank) {
+      if (rank === 1) {
+        ctx.save();
+        ctx.translate(p.sx, p.sy);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = "#0f766e";
+        ctx.strokeStyle = "#042f2e";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-6.5, -6.5, 13, 13);
+        ctx.strokeRect(-6.5, -6.5, 13, 13);
+        ctx.restore();
+        return;
+      }
+      ctx.beginPath();
+      ctx.fillStyle = "#0f766e";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.arc(p.sx, p.sy, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function teamLabel(team) {
+      if (!team) return "Unknown team";
+      return team.charAt(0).toUpperCase() + team.slice(1);
+    }
+
+    function showTip(index, clientX, clientY) {
+      const p = points[index];
+      if (!p) return hideTip();
+      const xCol = columnAt(xEl);
+      const yCol = columnAt(yEl);
+      document.getElementById("tipName").textContent = p.name;
+      document.getElementById("tipSub").textContent = `${teamLabel(p.team)} · ${p.year}`;
+      document.getElementById("tipX").textContent = `${xCol.label}: ${formatDisplay(p.x, xCol)}`;
+      document.getElementById("tipY").textContent = `${yCol.label}: ${formatDisplay(p.y, yCol)}`;
+      const ranked = highlightAverageEl.checked ? rankById.get(p.playerId) : null;
+      if (ranked && ranked.rank <= 10) {
+        tipRank.hidden = false;
+        tipRank.textContent = `Most-average rank ${ranked.rank} · distance ${formatDistance(ranked.distance)}`;
+      } else {
+        tipRank.hidden = true;
+      }
+      tip.hidden = false;
+      const bounds = plotEl.getBoundingClientRect();
+      const localX = clientX - bounds.left;
+      const localY = clientY - bounds.top;
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      let left = localX + 14;
+      let top = localY - tipH - 12;
+      if (left + tipW > bounds.width - 8) left = localX - tipW - 14;
+      if (top < 8) top = localY + 16;
+      tip.style.left = Math.max(8, left) + "px";
+      tip.style.top = Math.max(8, top) + "px";
+    }
+
+    function hideTip() {
+      tip.hidden = true;
+      hover = -1;
+    }
+
+    function nearest(clientX, clientY) {
+      const bounds = canvas.getBoundingClientRect();
+      const x = clientX - bounds.left;
+      const y = clientY - bounds.top;
+      let best = -1;
+      let bestD = 16 * 16;
+      for (let i = 0; i < points.length; i++) {
+        const dx = points[i].sx - x;
+        const dy = points[i].sy - y;
+        const d = dx * dx + dy * dy;
+        if (d <= bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      return best;
+    }
+
+    function onPointer(event) {
+      const next = nearest(event.clientX, event.clientY);
+      if (next === hover) {
+        if (next >= 0) showTip(next, event.clientX, event.clientY);
+        return;
+      }
+      hover = next;
+      draw();
+      if (next >= 0) showTip(next, event.clientX, event.clientY);
+      else tip.hidden = true;
+    }
+
+    function ineligibleReason(row, minimum) {
+      const name = cleanName(row);
+      const games = gamesOf(row);
+      if (games == null) return `${name} has no valid games-played value, so they are excluded.`;
+      const shown = Number.isInteger(games) ? String(games) : String(Math.round(games * 100) / 100);
+      return `${name} played ${shown} game${games === 1 ? "" : "s"}. The minimum is ${minimum}.`;
+    }
+
+    function clearSelection() {
+      selection = null;
+      notice = "";
+    }
+
+    function choosePlayer(playerId, year) {
+      const row = findRow(playerId, year);
+      suggestionsEl.hidden = true;
+      if (!row) return;
+      if (!isEligible(row, minGames()) || row[data.yearIndex] !== Number(yearEl.value)) {
+        selection = null;
+        notice = ineligibleReason(row, minGames());
+        draw();
+        return;
+      }
+      selection = { playerId, year: row[data.yearIndex] };
+      notice = "";
+      draw();
+    }
+
+    function renderSuggestions() {
+      const query = searchEl.value.trim().toLowerCase();
+      suggestionsEl.innerHTML = "";
+      if (!data || !query) {
+        suggestionsEl.hidden = true;
+        return;
+      }
+      const year = Number(yearEl.value);
+      const matches = [];
+      for (const row of data.rows) {
+        if (row[data.yearIndex] !== year) continue;
+        if (!cleanName(row).toLowerCase().includes(query)) continue;
+        matches.push(row);
+      }
+      matches.sort((a, b) => cleanName(a).localeCompare(cleanName(b)));
+      if (!matches.length) {
+        suggestionsEl.hidden = false;
+        const item = document.createElement("li");
+        item.className = "none";
+        item.textContent = `No players in ${year} match.`;
+        suggestionsEl.appendChild(item);
+        return;
+      }
+      for (const row of matches.slice(0, 8)) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = `${cleanName(row)} · ${teamLabel(row[data.teamIndex])}`;
+        button.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          choosePlayer(row[data.playerIdIndex], row[data.yearIndex]);
+        });
+        item.appendChild(button);
+        suggestionsEl.appendChild(item);
+      }
+      suggestionsEl.hidden = false;
+    }
+
+    function onChartClick(event) {
+      suggestionsEl.hidden = true;
+      const next = nearest(event.clientX, event.clientY);
+      if (next < 0) {
+        clearSelection();
+      } else {
+        selection = { playerId: points[next].playerId, year: points[next].year };
+        notice = "";
+        if (rankById.has(points[next].playerId)) {
+          rankFocusId = points[next].playerId;
+          renderLeaderboard();
+          renderRankDetail();
+        }
+      }
+      draw();
+    }
+
+    function filtersChanged() {
+      hideTip();
+      if (selection) {
+        const row = findRow(selection.playerId, selection.year);
+        const year = Number(yearEl.value);
+        if (!row || row[data.yearIndex] !== year || !isEligible(row, minGames())) {
+          notice = row && row[data.yearIndex] === year
+            ? ineligibleReason(row, minGames())
+            : "Selection cleared because that player is not in this season.";
+          selection = null;
+        }
+      }
+      if (!suggestionsEl.hidden) renderSuggestions();
+      updateRanking();
+    }
+
+    function setMinGames(value) {
+      const max = Number(minGamesEl.max) || 1;
+      const next = Math.min(max, Math.max(1, Math.round(Number(value)) || 1));
+      minGamesEl.value = String(next);
+      minGamesNumber.value = String(next);
+      minGamesText.textContent = String(next);
+      if (rankMinGames.value !== String(next)) rankMinGames.value = String(next);
+      leagueSummaries.cacheKey = "";
+      filtersChanged();
+    }
+
+    function fillSelect(select, options, selectedKey) {
+      select.innerHTML = "";
+      options.forEach((col, i) => {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = col.label;
+        if (col.key === selectedKey) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function boot(payload) {
+      data = payload;
+      data.nameIndex = payload.nameIndex ?? 0;
+      data.teamIndex = payload.teamIndex ?? 1;
+      data.yearIndex = payload.yearIndex ?? 2;
+      data.playerIdIndex = payload.playerIdIndex ?? null;
+      data.statOffset = payload.statOffset ?? 3;
+      data.gamesColumn = payload.columns.findIndex((col) => col.key === "Games");
+      window.leagueSummaries = leagueSummaries;
+      leagueSummaries.cacheKey = "";
+      let maxGames = 1;
+      if (data.gamesColumn >= 0) {
+        for (const row of payload.rows) {
+          const games = finite(row[data.statOffset + data.gamesColumn]);
+          if (games != null && games > maxGames) maxGames = Math.ceil(games);
+        }
+      }
+      minGamesEl.max = String(maxGames);
+      minGamesNumber.max = String(maxGames);
+      minGamesEl.value = "1";
+      minGamesNumber.value = "1";
+      minGamesText.textContent = "1";
+      const years = payload.years.slice().sort((a, b) => b - a);
+      yearEl.innerHTML = "";
+      for (const year of years) {
+        const opt = document.createElement("option");
+        opt.value = String(year);
+        opt.textContent = String(year);
+        yearEl.appendChild(opt);
+      }
+      yearEl.value = String(years[0]);
+      rankYear.innerHTML = yearEl.innerHTML;
+      rankYear.value = yearEl.value;
+      rankMinGames.max = String(maxGames);
+      rankMinGames.value = "1";
+      fillSelect(xEl, payload.columns, "Goals");
+      fillSelect(yEl, payload.columns, "Assists");
+      buildStatChecks(payload.columns);
+      setCheckedStats(keysForPreset("original_five", "per_game"));
+      buildRadarChecks(payload.columns);
+      setRadarChecked(keysForPreset("original_five", "per_game"));
+      updateRanking();
+    }
+
+    function buildRadarChecks(columns) {
+      radarChecks.innerHTML = "";
+      for (const col of columns) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = col.key;
+        input.addEventListener("change", () => {
+          if (applyingRadar) return;
+          radarPreset.value = "custom";
+          updateRadar({ animate: true });
+        });
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(col.label));
+        radarChecks.appendChild(label);
+      }
+    }
+
+    function selectedRadarKeys() {
+      return [...radarChecks.querySelectorAll("input:checked")].map((el) => el.value);
+    }
+
+    function setRadarChecked(keys) {
+      const want = new Set(keys);
+      applyingRadar = true;
+      radarChecks.querySelectorAll("input").forEach((el) => {
+        el.checked = want.has(el.value);
+      });
+      applyingRadar = false;
+    }
+
+    function copyRankingSettings() {
+      applyingRadar = true;
+      radarMode.value = rankMode.value;
+      radarPreset.value = rankPreset.value;
+      if (rankPreset.value === "custom") setRadarChecked(selectedStatKeys());
+      else setRadarChecked(keysForPreset(rankPreset.value, radarMode.value));
+      applyingRadar = false;
+    }
+
+    function buildRadarRows(statKeys) {
+      const year = Number(yearEl.value);
+      const indexes = new Map(data.columns.map((col, index) => [col.key, index]));
+      const rows = [];
+      for (const row of data.rows) {
+        if (row[data.yearIndex] !== year) continue;
+        const values = {};
+        for (const key of statKeys) {
+          const index = indexes.get(key);
+          values[key] = index == null ? null : rankingValue(row[data.statOffset + index]);
+        }
+        rows.push({
+          playerId: String(row[data.playerIdIndex] || ""),
+          name: cleanName(row),
+          team: row[data.teamIndex] || "",
+          year,
+          games: gamesOf(row),
+          values,
+        });
+      }
+      return rows;
+    }
+
+    function updateRadar(options) {
+      if (!data) return;
+      const resolved = averageRank.resolveRankingColumns(
+        selectedRadarKeys(),
+        radarMode.value,
+        data.columns.map((col) => col.key)
+      );
+      const labels = {};
+      for (const col of data.columns) labels[col.key] = col.label;
+      const profiles = radarChart.radarProfiles(buildRadarRows(resolved.columns), resolved.columns, radarPlayers, {
+        year: Number(yearEl.value),
+        minGames: minGames(),
+        labels,
+      });
+      const same = !!ranking
+        && radarMode.value === rankMode.value
+        && selectedRadarKeys().join("|") === selectedStatKeys().join("|");
+      radarSettings.textContent = same
+        ? "Radar and ranking use the same statistics and the same complete-case population."
+        : "Radar statistics differ from the ranking. Polygons use the radar selection. Leaderboard distance uses the ranking selection.";
+      const notes = [];
+      for (const item of resolved.unavailable) notes.push(item.reason);
+      for (const item of profiles.excludedConstant) {
+        const label = labels[item.key] || item.key;
+        notes.push(label + " was left off the radar because every eligible player has the same value, so its standard deviation is 0.");
+      }
+      radarNotes.textContent = notes.join(" ");
+      radarPopulation.textContent = profiles.dimensions.length
+        ? "League-average profile uses " + profiles.eligible.toLocaleString() + " players in " + profiles.year + " with at least " + profiles.minGames + " game" + (profiles.minGames === 1 ? "" : "s") + " and a value for every selected statistic."
+        : (profiles.message || "Select statistics to draw the league-average profile.");
+      const colorById = new Map(radarPlayers.map((id, index) => [id, radarChart.COLORS[index % radarChart.COLORS.length]]));
+      for (const player of profiles.players) player.color = colorById.get(player.playerId) || radarChart.COLORS[0];
+      profiles.title = "Radar comparison";
+      profiles.subtitle = profiles.year + " · " + profiles.minGames + "+ games · " + profiles.eligible.toLocaleString() + " player league profile";
+      profiles.dimensions = profiles.dimensions.map((dim) => Object.assign({ label: labels[dim.key] || dim.key }, dim));
+      renderRadarRoster(profiles);
+      renderRadarSummary(profiles);
+      radarView.setModel(profiles, options || { animate: true });
+    }
+
+    function renderRadarRoster(profiles) {
+      radarRoster.innerHTML = "";
+      if (!profiles.players.length) {
+        const empty = document.createElement("li");
+        empty.textContent = "No players in the comparison yet.";
+        radarRoster.appendChild(empty);
+        return;
+      }
+      for (const player of profiles.players) {
+        const item = document.createElement("li");
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        swatch.style.background = player.color;
+        const text = document.createElement("span");
+        text.textContent = (player.name || player.playerId) + (player.team ? " · " + teamLabel(player.team) : "");
+        item.append(swatch, text);
+        if (!player.eligible) {
+          const reason = document.createElement("span");
+          reason.className = "legend";
+          reason.textContent = player.reason;
+          item.appendChild(reason);
+        }
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "tiny";
+        remove.textContent = "Remove";
+        remove.addEventListener("click", () => removeRadarPlayer(player.playerId));
+        item.appendChild(remove);
+        radarRoster.appendChild(item);
+      }
+    }
+
+    function renderRadarSummary(profiles) {
+      radarSummary.innerHTML = "";
+      for (const player of profiles.players) {
+        const paragraph = document.createElement("p");
+        if (!player.eligible) {
+          paragraph.textContent = player.reason;
+        } else {
+          const sentence = averageRank.closenessSummary(player.z).replace(/^This player/, player.name || "This player");
+          const clipped = player.axes.filter((axis) => axis.clipped).map((axis) => (columnByKey(axis.key).label) + " (" + formatZ(axis.z) + ")");
+          paragraph.textContent = clipped.length ? sentence + " Drawn at the chart edge: " + clipped.join(", ") + "." : sentence;
+        }
+        radarSummary.appendChild(paragraph);
+      }
+    }
+
+    function addRadarPlayer(playerId) {
+      const id = String(playerId || "");
+      if (!id) return;
+      if (!radarPlayers.includes(id)) {
+        radarPlayers.push(id);
+        if (radarPlayers.length > 3) radarPlayers = radarPlayers.slice(-3);
+      }
+      updateRadar({ animate: true });
+    }
+
+    function removeRadarPlayer(playerId) {
+      radarPlayers = radarPlayers.filter((id) => id !== playerId);
+      updateRadar({ animate: true });
+    }
+
+    function showRadarTip(hit, x, y) {
+      if (!hit) {
+        radarTip.hidden = true;
+        return;
+      }
+      const col = columnByKey(hit.key);
+      document.getElementById("radarTipName").textContent = hit.name + (hit.team ? " · " + teamLabel(hit.team) : "");
+      const clipped = hit.clipped ? " Displayed on the chart edge." : "";
+      document.getElementById("radarTipBody").textContent = hit.label + ": " + formatStat(hit.value, col) + " · league average " + formatStat(hit.mean, col) + " · z " + formatZ(hit.z) + clipped;
+      radarTip.hidden = false;
+      const tipW = radarTip.offsetWidth;
+      const tipH = radarTip.offsetHeight;
+      let left = x + 14;
+      let top = y - tipH - 12;
+      if (left + tipW > radarStage.clientWidth - 8) left = x - tipW - 14;
+      if (top < 8) top = y + 16;
+      radarTip.style.left = Math.max(8, left) + "px";
+      radarTip.style.top = Math.max(8, top) + "px";
+    }
+
+    function renderRadarSuggestions() {
+      const query = radarSearch.value.trim().toLowerCase();
+      radarSuggestions.innerHTML = "";
+      if (!data || !query) {
+        radarSuggestions.hidden = true;
+        return;
+      }
+      const year = Number(yearEl.value);
+      const matches = [];
+      for (const row of data.rows) {
+        if (row[data.yearIndex] !== year) continue;
+        if (!cleanName(row).toLowerCase().includes(query)) continue;
+        matches.push(row);
+      }
+      matches.sort((a, b) => cleanName(a).localeCompare(cleanName(b)));
+      if (!matches.length) {
+        radarSuggestions.hidden = false;
+        const item = document.createElement("li");
+        item.className = "none";
+        item.textContent = "No players in " + year + " match.";
+        radarSuggestions.appendChild(item);
+        return;
+      }
+      for (const row of matches.slice(0, 8)) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = cleanName(row) + " · " + teamLabel(row[data.teamIndex]);
+        button.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          radarSuggestions.hidden = true;
+          radarSearch.value = "";
+          addRadarPlayer(row[data.playerIdIndex]);
+        });
+        item.appendChild(button);
+        radarSuggestions.appendChild(item);
+      }
+      radarSuggestions.hidden = false;
+    }
+
+    function buildStatChecks(columns) {
+      statChecks.innerHTML = "";
+      for (const col of columns) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = col.key;
+        input.addEventListener("change", () => {
+          if (applyingChecks) return;
+          rankPreset.value = "custom";
+          updateRanking();
+        });
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(col.label));
+        statChecks.appendChild(label);
+      }
+    }
+
+    function selectedStatKeys() {
+      return [...statChecks.querySelectorAll("input:checked")].map((el) => el.value);
+    }
+
+    function setCheckedStats(keys) {
+      const want = new Set(keys);
+      applyingChecks = true;
+      statChecks.querySelectorAll("input").forEach((el) => {
+        el.checked = want.has(el.value);
+      });
+      applyingChecks = false;
+    }
+
+    function keysForPreset(preset, mode) {
+      return averageRank.presetBases(preset).map((base) => (mode === "per_game" ? base + "_per_game" : base));
+    }
+
+    function syncRankControls() {
+      if (rankYear.value !== yearEl.value) rankYear.value = yearEl.value;
+      const games = String(minGames());
+      if (rankMinGames.value !== games) rankMinGames.value = games;
+    }
+
+    function rankingValue(value) {
+      if (value == null || value === "") return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function buildRankingRecords(statKeys) {
+      const year = Number(yearEl.value);
+      const minimum = minGames();
+      const indexes = new Map(data.columns.map((col, index) => [col.key, index]));
+      const records = [];
+      for (const row of data.rows) {
+        if (row[data.yearIndex] !== year) continue;
+        if (!isEligible(row, minimum)) continue;
+        const values = {};
+        let complete = true;
+        for (const key of statKeys) {
+          const index = indexes.get(key);
+          if (index == null) {
+            complete = false;
+            break;
+          }
+          const value = rankingValue(row[data.statOffset + index]);
+          if (value == null) {
+            complete = false;
+            break;
+          }
+          values[key] = value;
+        }
+        if (!complete) continue;
+        records.push({
+          playerId: String(row[data.playerIdIndex] || ""),
+          name: cleanName(row),
+          team: row[data.teamIndex] || "",
+          year,
+          games: gamesOf(row),
+          values,
+        });
+      }
+      return records;
+    }
+
+    function formatDistance(value) {
+      if (!Number.isFinite(value)) return "—";
+      return value.toFixed(4);
+    }
+
+    function formatZ(value) {
+      if (!Number.isFinite(value)) return "—";
+      const rounded = Math.round(value * 100) / 100;
+      if (rounded === 0) return "0";
+      const text = Math.abs(rounded).toFixed(2);
+      return rounded > 0 ? "+" + text : "−" + text;
+    }
+
+    function zClass(value) {
+      if (value > 1e-9) return "z-above";
+      if (value < -1e-9) return "z-below";
+      return "z-even";
+    }
+
+    function columnByKey(key) {
+      return data.columns.find((col) => col.key === key) || { key, label: key, kind: "float" };
+    }
+
+    function gamesText(games) {
+      if (games == null || !Number.isFinite(Number(games))) return "—";
+      const number = Number(games);
+      return Number.isInteger(number) ? String(number) : String(Math.round(number * 100) / 100);
+    }
+
+    function updateRanking() {
+      if (!data) return;
+      syncRankControls();
+      const selected = selectedStatKeys();
+      const available = data.columns.map((col) => col.key);
+      const resolved = averageRank.resolveRankingColumns(selected, rankMode.value, available);
+      const records = buildRankingRecords(resolved.columns);
+      ranking = averageRank.rankMostAverage(records, resolved.columns);
+      ranking.year = Number(yearEl.value);
+      ranking.minGames = minGames();
+      ranking.unavailable = resolved.unavailable;
+      rankById = new Map(ranking.rankings.map((row) => [row.playerId, row]));
+      if (rankFocusId && !rankById.has(rankFocusId)) rankFocusId = null;
+      renderRankNotes();
+      renderLeaderboard();
+      renderRankDetail();
+      draw();
+      updateRadar({ animate: true });
+      updateStory();
+    }
+
+    function storyClockText(time) {
+      const seconds = Math.max(0, Math.round(time / 1000));
+      const mins = Math.floor(seconds / 60);
+      const rest = seconds % 60;
+      return mins + ":" + String(rest).padStart(2, "0");
+    }
+
+    function onStoryFrame(frame) {
+      if (document.activeElement !== storyProgress) {
+        storyProgress.max = String(Math.round(frame.duration));
+        storyProgress.value = String(Math.round(frame.time));
+      }
+      storyClock.textContent = storyClockText(frame.time) + " / " + storyClockText(frame.duration) + " · " + frame.stageLabel;
+      const buttons = storyStages.querySelectorAll("button");
+      buttons.forEach((button, index) => {
+        button.setAttribute("aria-pressed", index === frame.stageIndex ? "true" : "false");
+      });
+    }
+
+    function renderStoryStages(model) {
+      storyStages.innerHTML = "";
+      for (const stage of model.stages) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "tiny";
+        button.textContent = stage.label;
+        button.addEventListener("click", () => storyView.seek(stage.start));
+        storyStages.appendChild(button);
+      }
+    }
+
+    function updateStory() {
+      if (!data || !ranking) return;
+      const xCol = columnAt(xEl);
+      const yCol = columnAt(yEl);
+      const xIndex = Number(xEl.value);
+      const yIndex = Number(yEl.value);
+      const players = (ranking.rankings || []).map((row) => {
+        const source = findRow(row.playerId, row.year);
+        const rawX = source ? finite(source[data.statOffset + xIndex]) : null;
+        const rawY = source ? finite(source[data.statOffset + yIndex]) : null;
+        const missing = [];
+        if (rawX == null) missing.push(xCol.label);
+        if (rawY == null) missing.push(yCol.label);
+        return {
+          playerId: row.playerId,
+          name: row.name,
+          team: row.team,
+          rank: row.rank,
+          distance: row.distance,
+          x: rawX == null ? null : display(rawX, xCol.kind),
+          y: rawY == null ? null : display(rawY, yCol.kind),
+          plottable: missing.length === 0,
+          missing,
+        };
+      });
+      const scatterCount = currentPoints().points.length;
+      const model = scatterStory.buildStoryModel({
+        year: ranking.year,
+        minGames: ranking.minGames,
+        xLabel: xCol.label,
+        yLabel: yCol.label,
+        formatX: (value) => formatDisplay(value, xCol),
+        formatY: (value) => formatDisplay(value, yCol),
+        players,
+        scatterCount,
+        eligible: ranking.eligible,
+        statCount: ranking.dimensions.length,
+      });
+      const signature = [
+        ranking.year,
+        ranking.minGames,
+        xCol.key,
+        yCol.key,
+        (ranking.columns || []).join("|"),
+        scatterCount,
+        players.map((player) => player.playerId + ":" + player.rank + ":" + player.x + ":" + player.y).join(","),
+      ].join("~");
+      const reset = signature !== storySignature;
+      storySignature = signature;
+      storyView.setModel(model, { reset });
+      storyPopulation.textContent = model.populationNote;
+      storyUnplotted.textContent = model.unplottedNote;
+      if (reset) renderStoryStages(model);
+      const frame = storyView.frame();
+      if (frame) onStoryFrame(frame);
+    }
+
+    function renderRankNotes() {
+      const notes = [];
+      for (const item of ranking.unavailable || []) notes.push(item.reason);
+      for (const item of ranking.excludedConstant || []) {
+        const label = columnByKey(item.key).label;
+        const mean = item.mean == null ? "—" : formatStat(item.mean, columnByKey(item.key));
+        notes.push(label + " was left out because every eligible player has the same value (" + mean + "), so its standard deviation is 0.");
+      }
+      if (ranking.dimensions.length) {
+        const used = ranking.dimensions.map((dim) => columnByKey(dim.key).label).join(", ");
+        notes.unshift("Distance uses " + used + ".");
+      }
+      rankNotes.textContent = notes.join(" ");
+    }
+
+    function renderLeaderboard() {
+      leaderboardBody.innerHTML = "";
+      if (!ranking || !ranking.rankings.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 7;
+        cell.textContent = ranking && ranking.message ? ranking.message : "No ranking yet.";
+        row.appendChild(cell);
+        leaderboardBody.appendChild(row);
+        const eligible = ranking ? ranking.eligible : 0;
+        rankStatus.textContent = ranking && ranking.message
+          ? ranking.message + " Eligible players: " + eligible.toLocaleString() + "."
+          : "No ranking yet.";
+        return;
+      }
+      const top = ranking.rankings.slice(0, 10);
+      rankStatus.textContent = ranking.eligible.toLocaleString()
+        + " eligible players in " + ranking.year
+        + " with at least " + ranking.minGames
+        + " game" + (ranking.minGames === 1 ? "" : "s")
+        + ". Showing the " + top.length + " closest to the league average, ranked on "
+        + ranking.dimensions.length + " statistic" + (ranking.dimensions.length === 1 ? "" : "s")
+        + ".";
+      for (const ranked of top) {
+        const row = document.createElement("tr");
+        if (ranked.rank === 1) row.classList.add("rank-first");
+        if (ranked.playerId === rankFocusId) row.classList.add("focused");
+        row.tabIndex = 0;
+        const cells = [
+          String(ranked.rank),
+          ranked.name,
+          teamLabel(ranked.team),
+          String(ranked.year),
+          gamesText(ranked.games),
+          formatDistance(ranked.distance),
+        ];
+        for (const text of cells) {
+          const cell = document.createElement("td");
+          cell.textContent = text;
+          row.appendChild(cell);
+        }
+        const deviations = document.createElement("td");
+        deviations.className = "dev";
+        deviations.textContent = ranking.dimensions.map((dim) => {
+          return columnByKey(dim.key).label + " " + formatZ(ranked.z[dim.key]);
+        }).join(" · ");
+        row.appendChild(deviations);
+        row.addEventListener("click", () => selectRanked(ranked.playerId));
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectRanked(ranked.playerId);
+          }
+        });
+        leaderboardBody.appendChild(row);
+      }
+    }
+
+    function renderRankDetail() {
+      const ranked = rankFocusId ? rankById.get(rankFocusId) : null;
+      if (!ranked) {
+        rankDetail.hidden = true;
+        return;
+      }
+      rankDetail.hidden = false;
+      document.getElementById("rankDetailName").textContent = "#" + ranked.rank + " " + ranked.name
+        + " · distance " + formatDistance(ranked.distance);
+      document.getElementById("rankDetailSummary").textContent = averageRank.closenessSummary(ranked.z);
+      const body = document.getElementById("rankDetailBody");
+      body.innerHTML = "";
+      for (const dim of ranking.dimensions) {
+        const col = columnByKey(dim.key);
+        const row = document.createElement("tr");
+        const player = document.createElement("td");
+        player.textContent = col.label;
+        const value = document.createElement("td");
+        value.textContent = formatStat(ranked.values[dim.key], col);
+        const mean = document.createElement("td");
+        mean.textContent = formatStat(dim.mean, col);
+        const score = document.createElement("td");
+        score.className = zClass(ranked.z[dim.key]);
+        score.textContent = formatZ(ranked.z[dim.key]);
+        row.append(player, value, mean, score);
+        body.appendChild(row);
+      }
+    }
+
+    function scatterAbsenceReason(playerId, year) {
+      const row = findRow(playerId, year);
+      if (!row || row[data.yearIndex] !== Number(yearEl.value)) {
+        return "That player is not in the selected season, so there is no scatter point.";
+      }
+      if (!isEligible(row, minGames())) return ineligibleReason(row, minGames());
+      const missing = [];
+      if (finite(row[data.statOffset + Number(xEl.value)]) == null) missing.push(data.columns[Number(xEl.value)].label);
+      if (finite(row[data.statOffset + Number(yEl.value)]) == null) missing.push(data.columns[Number(yEl.value)].label);
+      if (missing.length) {
+        return cleanName(row) + " is in the ranking but has no " + missing.join(" or ") + " on the current scatter axes, so there is no point to select.";
+      }
+      return "";
+    }
+
+    function explainScatterRank() {
+      if (!rankFocusId || !rankById.has(rankFocusId)) {
+        rankScatterNote.hidden = true;
+        rankScatterNote.textContent = "";
+        return;
+      }
+      const ranked = rankById.get(rankFocusId);
+      const reason = scatterAbsenceReason(ranked.playerId, ranked.year);
+      if (!reason) {
+        rankScatterNote.hidden = true;
+        return;
+      }
+      rankScatterNote.hidden = false;
+      rankScatterNote.textContent = reason;
+    }
+
+    function selectRanked(playerId) {
+      rankFocusId = playerId;
+      const ranked = rankById.get(playerId);
+      const year = ranked ? ranked.year : Number(yearEl.value);
+      const reason = scatterAbsenceReason(playerId, year);
+      if (reason) {
+        const row = findRow(playerId, year);
+        if (row && isEligible(row, minGames()) && row[data.yearIndex] === Number(yearEl.value)) {
+          selection = { playerId, year: row[data.yearIndex] };
+          notice = "";
+        } else {
+          selection = null;
+          notice = reason;
+        }
+      } else {
+        selection = { playerId, year };
+        notice = "";
+      }
+      renderLeaderboard();
+      renderRankDetail();
+      draw();
+      if (radarFollow.checked) addRadarPlayer(playerId);
+    }
+
+    yearEl.addEventListener("change", filtersChanged);
+    rankYear.addEventListener("change", () => {
+      if (yearEl.value !== rankYear.value) {
+        yearEl.value = rankYear.value;
+        filtersChanged();
+      }
+    });
+    rankMinGames.addEventListener("change", () => setMinGames(rankMinGames.value));
+    rankMode.addEventListener("change", () => {
+      if (rankPreset.value !== "custom") setCheckedStats(keysForPreset(rankPreset.value, rankMode.value));
+      updateRanking();
+    });
+    rankPreset.addEventListener("change", () => {
+      if (rankPreset.value !== "custom") setCheckedStats(keysForPreset(rankPreset.value, rankMode.value));
+      updateRanking();
+    });
+    highlightAverageEl.addEventListener("change", () => { hideTip(); draw(); });
+    radarMode.addEventListener("change", () => {
+      if (radarPreset.value !== "custom") setRadarChecked(keysForPreset(radarPreset.value, radarMode.value));
+      updateRadar({ animate: true });
+    });
+    radarPreset.addEventListener("change", () => {
+      if (radarPreset.value !== "custom") setRadarChecked(keysForPreset(radarPreset.value, radarMode.value));
+      updateRadar({ animate: true });
+    });
+    radarDuration.addEventListener("change", () => {
+      radarView.setOptions({ duration: Math.max(0, Number(radarDuration.value) || 0) });
+    });
+    document.getElementById("radarTop").addEventListener("click", () => {
+      if (!ranking || !ranking.rankings.length) return;
+      copyRankingSettings();
+      radarPlayers = ranking.rankings.slice(0, 3).map((row) => row.playerId);
+      updateRadar({ animate: true });
+    });
+    document.getElementById("radarMatch").addEventListener("click", () => {
+      copyRankingSettings();
+      updateRadar({ animate: true });
+    });
+    document.getElementById("radarReplay").addEventListener("click", () => radarView.replay());
+    document.getElementById("radarReset").addEventListener("click", () => {
+      applyingRadar = true;
+      radarMode.value = "per_game";
+      radarPreset.value = "original_five";
+      setRadarChecked(keysForPreset("original_five", "per_game"));
+      radarVertical.checked = false;
+      radarAverage.checked = true;
+      radarStage.classList.remove("vertical");
+      radarView.setOptions({ vertical: false, showAverage: true });
+      applyingRadar = false;
+      radarPlayers = [];
+      updateRadar({ animate: true });
+    });
+    radarAverage.addEventListener("change", () => radarView.setOptions({ showAverage: radarAverage.checked }));
+    radarVertical.addEventListener("change", () => {
+      radarStage.classList.toggle("vertical", radarVertical.checked);
+      radarView.setOptions({ vertical: radarVertical.checked });
+    });
+    radarSearch.addEventListener("input", renderRadarSuggestions);
+    radarSearch.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        const first = radarSuggestions.querySelector("button");
+        if (first) first.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      } else if (event.key === "Escape") radarSuggestions.hidden = true;
+    });
+    radarCanvas.addEventListener("pointermove", (event) => {
+      const bounds = radarCanvas.getBoundingClientRect();
+      radarView.hover(event.clientX - bounds.left, event.clientY - bounds.top);
+    });
+    radarCanvas.addEventListener("pointerleave", () => radarView.hover(-1000, -1000));
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener("change", () => radarView.setOptions({ reduced: motionQuery.matches }));
+    }
+    document.getElementById("rankCalculate").addEventListener("click", updateRanking);
+    xEl.addEventListener("change", () => { hideTip(); leagueSummaries.cacheKey = ""; draw(); updateStory(); });
+    yEl.addEventListener("change", () => { hideTip(); leagueSummaries.cacheKey = ""; draw(); updateStory(); });
+    minGamesEl.addEventListener("input", () => setMinGames(minGamesEl.value));
+    minGamesNumber.addEventListener("change", () => setMinGames(minGamesNumber.value));
+    showAverageEl.addEventListener("change", () => draw());
+    searchEl.addEventListener("input", renderSuggestions);
+    searchEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        const first = suggestionsEl.querySelector("button");
+        if (first) first.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      } else if (event.key === "Escape") {
+        suggestionsEl.hidden = true;
+      }
+    });
+    canvas.addEventListener("pointermove", onPointer);
+    canvas.addEventListener("pointerdown", onChartClick);
+    canvas.addEventListener("pointerleave", () => { hideTip(); draw(); });
+    window.addEventListener("resize", () => { hideTip(); draw(); radarView.setOptions({}); });
+    document.getElementById("storyOpen").addEventListener("click", () => {
+      document.getElementById("storyPanel").scrollIntoView({ behavior: motionQuery.matches ? "auto" : "smooth", block: "start" });
+      storyView.restart();
+    });
+    document.getElementById("storyPlay").addEventListener("click", () => storyView.play());
+    document.getElementById("storyPause").addEventListener("click", () => storyView.pause());
+    document.getElementById("storyRestart").addEventListener("click", () => storyView.restart());
+    document.getElementById("storyReplay").addEventListener("click", () => storyView.replayStage());
+    storyProgress.addEventListener("input", () => storyView.seek(Number(storyProgress.value)));
+    storySpeed.addEventListener("change", () => storyView.setSpeed(Number(storySpeed.value)));
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener("change", () => storyView.setReduced(motionQuery.matches));
+    }
+    storyView.setReduced(motionQuery.matches);
+
+    fetch("data/player_scatter.json")
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load player stats");
+        return res.json();
+      })
+      .then(boot)
+      .catch((err) => {
+        statusEl.textContent = err.message + ". Run scripts/export_player_scatter.py, then open this page from a local server.";
+      });
+  </script>
+</body>
+</html>
